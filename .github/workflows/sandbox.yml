@@ -1,0 +1,60 @@
+name: sandbox
+
+# Runs the Docker sandbox end-to-end (create, exec, isolation asserts)
+# on each desktop OS. The main build workflow tests the binary itself;
+# this one proves `warroom run --sandbox docker` launches real containers.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - crates/cli/src/sandbox.rs
+      - crates/cli/src/main.rs
+      - crates/daemon/src/lib.rs
+      - .github/workflows/sandbox.yml
+
+jobs:
+  sandbox-e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: probe docker
+        shell: bash
+        run: |
+          docker version || true
+          docker info --format '{{.ServerVersion}} {{.OSType}}' || true
+
+      - name: install docker via colima (macos)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install colima docker
+          colima start --arch aarch64 --vm-type=vz --memory 4
+
+      - name: try start docker service (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          try { Start-Service docker -ErrorAction Stop; "started docker service" }
+          catch { "start docker service failed: $_" }
+          wsl --status || true
+
+      - name: docker must answer
+        shell: bash
+        run: docker version
+
+      - name: pull test image
+        shell: bash
+        run: docker pull alpine:latest
+
+      - name: sandbox isolation e2e
+        env:
+          WARROOM_TEST_SANDBOX_IMAGE: alpine:latest
+        run: cargo test -p warroom-cli --test cli sandbox_docker_run_isolates_the_workspace -- --nocapture

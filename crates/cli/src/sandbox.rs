@@ -62,6 +62,13 @@ pub fn profile_string(spec: &RunSpec) -> String {
     )
 }
 
+/// Host path as a docker `--mount` source. Docker Desktop on Windows wants
+/// forward slashes and rejects the `\\?\` canonicalized prefix.
+fn docker_path(path: &Path) -> String {
+    let text = path.display().to_string().replace('\\', "/");
+    text.strip_prefix("//?/").unwrap_or(&text).to_string()
+}
+
 /// The complete, pure `docker create` argument list for a spec.
 pub fn build_create_args(spec: &RunSpec) -> Vec<String> {
     let container = container_name(&spec.name);
@@ -94,7 +101,10 @@ pub fn build_create_args(spec: &RunSpec) -> Vec<String> {
         "--workdir".into(),
         "/workspace".into(),
         "--mount".into(),
-        format!("type=bind,src={},dst=/workspace", spec.workspace.display()),
+        format!(
+            "type=bind,src={},dst=/workspace",
+            docker_path(&spec.workspace)
+        ),
         // Hide any host .warroom contents (session.json, events.db) under a
         // tmpfs; only the single client.json file mount below is visible.
         "--tmpfs".into(),
@@ -102,21 +112,21 @@ pub fn build_create_args(spec: &RunSpec) -> Vec<String> {
         "--mount".into(),
         format!(
             "type=bind,src={},dst=/workspace/.warroom/client.json,readonly",
-            spec.client_file.display()
+            docker_path(&spec.client_file)
         ),
     ];
     if let Some(sock) = &spec.daemon_socket {
         args.push("--mount".into());
         args.push(format!(
             "type=bind,src={},dst=/run/warroom/daemon.sock",
-            sock.display()
+            docker_path(sock)
         ));
     }
     if let Some(bin) = &spec.warroom_bin {
         args.push("--mount".into());
         args.push(format!(
             "type=bind,src={},dst=/usr/local/bin/warroom,readonly",
-            bin.display()
+            docker_path(bin)
         ));
     }
     for env in [
@@ -400,5 +410,14 @@ mod tests {
             "docker:mem2048m,cpu2,pids256"
         );
         assert!(profile_string(&spec(false, false)).len() <= 64);
+    }
+
+    #[test]
+    fn docker_paths_use_forward_slashes_without_unc_prefix() {
+        assert_eq!(
+            docker_path(Path::new(r"\\?\C:\Users\runner\ws")),
+            "C:/Users/runner/ws"
+        );
+        assert_eq!(docker_path(Path::new("/tmp/ws")), "/tmp/ws");
     }
 }

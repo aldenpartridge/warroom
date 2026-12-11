@@ -407,22 +407,20 @@ fn sandbox_docker_run_isolates_the_workspace() {
     assert_eq!(code, 0, "join failed: {err}");
     let name = format!("e2e{}", std::process::id());
     let script = "test -f /workspace/.warroom/client.json && test ! -e /workspace/.warroom/session.json && echo ok > /workspace/hello.txt";
-    let (code, _out, err) = run(
-        &dir.0,
-        &[
-            "run",
-            "--sandbox",
-            "docker",
-            "--image",
-            &image,
-            "--name",
-            &name,
-            "--",
-            "sh",
-            "-c",
-            script,
-        ],
-    );
+    let mut run_args: Vec<&str> = vec![
+        "run",
+        "--sandbox",
+        "docker",
+        "--image",
+        &image,
+        "--name",
+        &name,
+    ];
+    // Windows has no uid:gid probe; the launcher requires an explicit user.
+    #[cfg(windows)]
+    run_args.extend(["--user", "1000:1000"]);
+    run_args.extend(["--", "sh", "-c", script]);
+    let (code, _out, err) = run(&dir.0, &run_args);
     assert_eq!(code, 0, "sandbox run failed: {err}");
     assert!(
         dir.0.join("hello.txt").exists(),
