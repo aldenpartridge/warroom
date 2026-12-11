@@ -95,4 +95,6 @@ jobs:
           WARROOM_TEST_SANDBOX_IMAGE: alpine:latest
           # Colima only mounts $HOME; keep test temp dirs in the workspace.
           TMPDIR: ${{ github.workspace }}/.sandbox-tmp
-        run: cargo test -p warroom-cli --test cli sandbox_docker_run_isolates_the_workspace -- --nocapture
+        run: |
+          mkdir -p "$TMPDIR"
+          cargo test -p warroom-cli --test cli sandbox_docker_run_isolates_the_workspace -- --nocapture
