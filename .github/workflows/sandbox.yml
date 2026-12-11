@@ -85,12 +85,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          WS_PATH="$(wslpath -a "$GITHUB_WORKSPACE")"
+          WS_PATH="$(wsl.exe -d Ubuntu -e wslpath -a "$GITHUB_WORKSPACE" | tr -d '\r')"
           echo "workspace in wsl: $WS_PATH"
-          wsl.exe -d Ubuntu -e bash -lc "cd '$WS_PATH' || exit 1; command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; export PATH=\$HOME/.cargo/bin:\$PATH; WARROOM_TEST_SANDBOX_IMAGE=alpine:latest cargo test -p warroom-cli --test cli sandbox_docker_run_isolates_the_workspace -- --nocapture"
+          wsl.exe -d Ubuntu -e bash -lc "cd '$WS_PATH' || exit 1; mkdir -p .sandbox-tmp; command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; export PATH=\$HOME/.cargo/bin:\$PATH; TMPDIR=\$PWD/.sandbox-tmp WARROOM_TEST_SANDBOX_IMAGE=alpine:latest cargo test -p warroom-cli --test cli sandbox_docker_run_isolates_the_workspace -- --nocapture"
 
       - name: sandbox isolation e2e
         if: runner.os != 'Windows'
         env:
           WARROOM_TEST_SANDBOX_IMAGE: alpine:latest
+          # Colima only mounts $HOME; keep test temp dirs in the workspace.
+          TMPDIR: ${{ github.workspace }}/.sandbox-tmp
         run: cargo test -p warroom-cli --test cli sandbox_docker_run_isolates_the_workspace -- --nocapture

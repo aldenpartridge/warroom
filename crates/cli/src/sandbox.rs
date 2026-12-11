@@ -241,8 +241,13 @@ pub fn run(mut spec: RunSpec) -> Result<i32> {
         .context("docker create args carry no --name")?;
     let out = docker(&args.iter().map(String::as_str).collect::<Vec<_>>())?;
     if !out.status.success() {
+        let hint = if cfg!(target_os = "macos") {
+            " (colima mounts only $HOME by default: keep the workspace under $HOME or start colima with --mount <workspace>)"
+        } else {
+            ""
+        };
         bail!(
-            "docker create failed: {}",
+            "docker create failed: {}{hint}",
             String::from_utf8_lossy(&out.stderr).trim()
         );
     }
