@@ -24,9 +24,11 @@ use std::{
 };
 
 use anyhow::{Context, Result};
+#[cfg(unix)]
+use interprocess::local_socket::GenericFilePath;
 #[cfg(windows)]
 use interprocess::local_socket::GenericNamespaced;
-use interprocess::local_socket::{GenericFilePath, ListenerOptions, Stream, prelude::*};
+use interprocess::local_socket::{ListenerOptions, Stream, prelude::*};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use warroom_core::{Command, EventEnvelope, Intent};
@@ -737,13 +739,11 @@ pub fn run(cfg: Config) -> Result<()> {
     #[cfg(unix)]
     let name = std::path::Path::new(&endpoint).to_fs_name::<GenericFilePath>()?;
 
-    let mut options = ListenerOptions::new().name(name);
+    let options = ListenerOptions::new().name(name);
     // A corpse socket from a killed daemon is overwritten on Unix. On Windows a name
     // collision means another daemon is live, so it must fail instead.
     #[cfg(unix)]
-    {
-        options = options.try_overwrite(true);
-    }
+    let options = options.try_overwrite(true);
     let listener = options
         .create_sync()
         .with_context(|| format!("binding {endpoint}"))?;
