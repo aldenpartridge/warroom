@@ -218,8 +218,8 @@ body[data-operators="open"] .op-pulltab{right:calc(var(--op-panel-w,368px) + 10p
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-/* ── Direct chat: solid ground (no dither), blurred glass composer ── */
-#view-chat{background:var(--bg);border:none;padding:0;display:flex;flex-direction:column;height:100%}
+/* ── Direct chat: translucent ground matching the operators pullout, glass composer ── */
+#view-chat{background:color-mix(in srgb,var(--surface) 82%,transparent);border:none;padding:0;display:flex;flex-direction:column;height:100%}
 .chat-agents{display:flex;gap:8px;overflow-x:auto;padding:14px 18px;border-bottom:1px solid var(--border)}
 .chat-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;border:1px solid var(--border);background:color-mix(in srgb,var(--surface) 62%,transparent);color:var(--fg-secondary);font:inherit;font-size:var(--t-sm);white-space:nowrap;cursor:pointer}
 .chat-pill:hover{border-color:color-mix(in srgb,var(--fg) 32%,transparent)}
