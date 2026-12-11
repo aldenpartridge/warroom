@@ -1563,8 +1563,8 @@ fn main() -> Result<()> {
                     println!("docker   {}", String::from_utf8_lossy(&out.stdout).trim());
                 }
                 _ => {
-                    failures += 1;
-                    println!("docker: not reachable");
+                    // Docker is optional sandbox tooling, not hub health.
+                    println!("docker: not reachable (sandbox unavailable)");
                 }
             }
             if let Ok(image) = std::env::var("WARROOM_SANDBOX_IMAGE") {

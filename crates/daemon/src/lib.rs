@@ -24,6 +24,8 @@ use std::{
 };
 
 use anyhow::{Context, Result};
+#[cfg(windows)]
+use interprocess::local_socket::GenericNamespaced;
 use interprocess::local_socket::{GenericFilePath, ListenerOptions, Stream, prelude::*};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
