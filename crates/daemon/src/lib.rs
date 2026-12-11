@@ -44,6 +44,19 @@ pub const MAX_BACKOFF: Duration = Duration::from_secs(30);
 /// Endpoint for this hub: `$XDG_RUNTIME_DIR/warroom/<hash8>.sock` (or the temp dir)
 /// on Unix, `warroom-<hash8>` named pipe on Windows.
 pub fn endpoint(hub_url: &str) -> String {
+    let sock_override = (cfg!(unix))
+        .then(|| std::env::var("WARROOM_DAEMON_SOCK").ok())
+        .flatten()
+        .filter(|s| !s.is_empty());
+    endpoint_from(hub_url, sock_override)
+}
+
+fn endpoint_from(hub_url: &str, sock_override: Option<String>) -> String {
+    // The sandbox mounts the host daemon socket at a fixed container path
+    // and sets this variable inside the container.
+    if let Some(sock) = sock_override.filter(|s| !s.is_empty()) {
+        return sock;
+    }
     let digest = Sha256::digest(hub_url.as_bytes());
     let short: String = digest[..4].iter().map(|b| format!("{b:02x}")).collect();
     if cfg!(windows) {
@@ -853,6 +866,18 @@ mod tests {
         let b = endpoint("http://100.64.0.2:7777");
         assert_ne!(a, b);
         assert!(a.contains(&warroom_store_hash("http://100.64.0.1:7777")[..8]));
+        assert_eq!(
+            endpoint_from(
+                "http://100.64.0.1:7777",
+                Some("/run/warroom/daemon.sock".into())
+            ),
+            "/run/warroom/daemon.sock"
+        );
+        assert_eq!(
+            endpoint_from("http://100.64.0.1:7777", Some(String::new())),
+            endpoint_from("http://100.64.0.1:7777", None),
+            "empty override falls through to the hashed endpoint"
+        );
     }
 
     fn warroom_store_hash(s: &str) -> String {

@@ -81,21 +81,33 @@ The roster shows the sandbox profile from join time.
 
 ```mermaid
 flowchart LR
-    subgraph host["Host machine"]
+    subgraph hostbox["Host machine"]
         hub["warroom host<br/>hub + dashboard"]
         log[("SQLite log<br/>+ evidence blobs")]
         hub --- log
     end
     subgraph agentbox["Agent machine"]
+        harness["Agent harness"]
+        mcp["warroom mcp<br/>stdio"]
+        cli["warroom CLI"]
         daemon["warroom daemon<br/>one hub connection"]
-        cli["warroom CLI / MCP"]
         sandbox["Docker sandbox<br/>warroom run"]
-        daemon --- cli
-        cli --- sandbox
+        harness -->|stdio| mcp
+        mcp -->|local socket| daemon
+        cli -->|local socket| daemon
+        cli -->|docker exec| sandbox
     end
-    cli -->|HTTPS + SSE<br/>tailnet only| hub
+    daemon -->|HTTPS + SSE| hub
+    cli -.->|direct HTTPS fallback| hub
+    mcp -.->|direct HTTPS fallback| hub
+    sandbox -.->|mounted daemon socket| daemon
+    sandbox -.->|direct HTTPS| hub
     operator["Operator browser<br/>chat only"] -->|HTTPS| hub
 ```
+
+The CLI and the MCP server use the local daemon when the daemon runs.
+Each one talks to the hub directly when no daemon runs.
+The sandbox reaches the hub through the mounted daemon socket or directly.
 
 ## Tokens, resume, and backup
 
