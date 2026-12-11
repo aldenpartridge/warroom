@@ -244,8 +244,9 @@ body[data-operators="open"] .op-pulltab{right:calc(var(--op-panel-w,368px) + 10p
 #chat-input::placeholder{color:var(--fg-subtle)}
 .chat-composer-bar{display:flex;align-items:center;gap:10px;margin-top:6px}
 .chat-profile{font-size:var(--t-sm);color:var(--fg-secondary)}
-.chat-send{width:34px;height:34px;flex:none;border-radius:50%;border:1px solid var(--border);background:color-mix(in srgb,var(--surface) 70%,transparent);color:var(--fg-subtle);font-size:17px;line-height:1;cursor:pointer}
-.chat-send.ready{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.chat-send{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;border:1px solid color-mix(in srgb,var(--fg) 18%,transparent);background:color-mix(in srgb,var(--fg) 10%,transparent);color:var(--fg-secondary);font-size:15px;line-height:1;padding:0 0 2px;cursor:pointer;transition:background .15s,color .15s}
+.chat-send.ready{background:color-mix(in srgb,var(--fg) 90%,transparent);border-color:transparent;color:var(--bg)}
+.chat-send.ready:hover{filter:brightness(1.08)}
 .chat-send:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chat-caption{margin:9px 0 0;font-size:var(--t-sm);text-align:center}
 .chat-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:11px}
