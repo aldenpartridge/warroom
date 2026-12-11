@@ -1151,14 +1151,6 @@ pub async fn command(
     if hub.is_paused() && !role.is_host() {
         return error(StatusCode::LOCKED, Code::Paused, "the session is paused");
     }
-    if !hub.allow_command(&key.0) {
-        return (
-            StatusCode::TOO_MANY_REQUESTS,
-            [(header::RETRY_AFTER, "1")],
-            Json(serde_json::json!({"error": {"code": "rate_limited", "message": "slow down"}})),
-        )
-            .into_response();
-    }
     let cmd: Command = match payload {
         Ok(Json(cmd)) => cmd,
         Err(rejection) => {
@@ -1174,6 +1166,16 @@ pub async fn command(
     if let Err(code) = cmd.validate() {
         let status = StatusCode::from_u16(code.http_status()).unwrap();
         return error(status, code, "invalid command envelope");
+    }
+    // Status/progress is telemetry agents post often; keep it out of the
+    // command bucket so progress never starves real commands (or vice versa).
+    if cmd.kind != "status" && !hub.allow_command(&key.0) {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "1")],
+            Json(serde_json::json!({"error": {"code": "rate_limited", "message": "slow down"}})),
+        )
+            .into_response();
     }
     if matches!(role, Role::Operator { .. }) {
         if !matches!(cmd.kind.as_str(), "message.send" | "message.ack") {

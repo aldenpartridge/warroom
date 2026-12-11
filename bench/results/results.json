@@ -1,25 +1,25 @@
 {
   "hub": {
-    "session_line": "warroom v0.1.0 \u00b7 session s_1a263a1cbbd0000"
+    "session_line": "warroom v0.1.0 \u00b7 session s_1a263d591fb0000"
   },
   "setup": {
     "agents_joined": 8
   },
   "lifecycle": {
-    "task_created_202=PASS": "{\"id\":\"bench-a382c183-3980-42a5-9aa0-b5259379e756\",\"seq\":18}",
-    "claim_a_x_202=PASS": "{\"id\":\"bench-8c3b0be9-77f8-4771-8e1e-cddd2b0f0240\",\"seq\":19}",
-    "claim_b_x_409_names_holder=PASS": "{\"error\":{\"code\":\"conflict_claim\",\"message\":\"approach already claimed by ag_plflMcE5CCEh\",\"retryable\":false}}",
-    "claim_b_y_202=PASS": "{\"id\":\"bench-179ac950-b549-44ce-9b9a-868aa33c9218\",\"seq\":20}",
+    "task_created_202=PASS": "{\"id\":\"bench-03f80def-444f-46ff-90b7-bd213f51a852\",\"seq\":18}",
+    "claim_a_x_202=PASS": "{\"id\":\"bench-b6fd41c7-76c8-4c27-afcc-6c0a00205130\",\"seq\":19}",
+    "claim_b_x_409_names_holder=PASS": "{\"error\":{\"code\":\"conflict_claim\",\"message\":\"approach already claimed by ag_sUUAi-Klq_pU\",\"retryable\":false}}",
+    "claim_b_y_202=PASS": "{\"id\":\"bench-cb5a59ca-eadd-42b6-8dd7-6ee1458d01fa\",\"seq\":20}",
     "stale_version_409=PASS": "{\"error\":{\"code\":\"conflict_claim\",\"message\":\"task changed (version 3); refresh board\",\"retryable\":false}}",
     "renew_a_x_202=PASS": "",
     "renewal_keeps_2_claims=PASS": "claims=2",
-    "proposal_evidence_201=PASS": "{\"evidence_id\":\"ev_1a263a1cd5e0003\",\"seq\":22,\"sha256\":\"7b55a03fb80f2c29343c458b19b9af8e9ce927bc797fc87fea265f797e5f690f\"",
-    "propose_202=PASS": "{\"id\":\"bench-e528da1a-85f5-4d4c-8533-6c200659d556\",\"seq\":23}",
+    "proposal_evidence_201=PASS": "{\"evidence_id\":\"ev_1a263d593d00003\",\"seq\":22,\"sha256\":\"4744624b786b503fab1127b002372ae7dc8b0e2de04ad639d25617310329f49a\"",
+    "propose_202=PASS": "{\"id\":\"bench-5caa7df7-2485-4170-b87d-a1f3e39d8b79\",\"seq\":23}",
     "canary_not_in_log=PASS": "",
     "peer_reveal_403=PASS": "status=403",
     "host_reveal_plaintext=PASS": "flag{bench-canary-1}",
-    "review_verdict_recorded=PASS": "{'evidence_id': 'ev_1a263a1cd5e0003', 'by': 'ag_TUf3AAyJmIqH', 'at_ms': 1796967877985, 'why': 'bench', 'confidence': 'high', 'sources': [], 'verdict': 'confirme",
-    "operator_chat_202=PASS": "{\"id\":\"bench-b95934a1-3cbc-4eb2-8722-66006aa1ac6f\",\"seq\":26}",
+    "review_verdict_recorded=PASS": "{'evidence_id': 'ev_1a263d593d00003', 'by': 'ag_vVj-Fz0Y2b6F', 'at_ms': 1796971271124, 'why': 'bench', 'confidence': 'high', 'sources': [], 'verdict': 'confirme",
+    "operator_chat_202=PASS": "{\"id\":\"bench-3f9bb497-5e81-4dff-94ed-256a49d5bfe2\",\"seq\":26}",
     "operator_claim_403=PASS": "status=403",
     "bad_token_401=PASS": "status=401"
   },
@@ -50,30 +50,30 @@
     "exactly_one_winner_each_trial=PASS": "violations=0/20 winners=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]"
   },
   "scale": {
-    "claim_latency_s_p50": 0.0021,
-    "claim_latency_s_p95": 0.0057,
-    "claim_latency_s_max": 0.0061,
+    "claim_latency_s_p50": 0.0031,
+    "claim_latency_s_p95": 0.0058,
+    "claim_latency_s_max": 0.0063,
     "claim_p95_under_250ms=PASS": "",
-    "sse_fanout_s_p50": 0.0089,
+    "sse_fanout_s_p50": 0.0091,
     "sse_received": "5/5",
     "sse_fanout_all=PASS": ""
   },
   "throughput": {
     "solo_msgs": 30,
-    "solo_rate_limited": 7,
-    "solo_secs": 0.52,
+    "solo_rate_limited": 3,
+    "solo_secs": 0.28,
     "parallel_msgs": 120,
-    "parallel_secs": 1.46,
-    "parallel_msgs_per_sec": 82.1,
+    "parallel_secs": 1.49,
+    "parallel_msgs_per_sec": 80.5,
     "throughput_completed=PASS": "ok=120"
   },
   "expiry": {
-    "short_claim_202=PASS": "{\"id\":\"bench-8dff8a64-5d2c-4560-bee6-1695634e074f\",\"seq\":279}",
+    "short_claim_202=PASS": "{\"id\":\"bench-0805a582-9e24-4640-9ac8-59983ccf3d56\",\"seq\":289}",
     "swept_after_s": 27.2,
     "claim_expired_by_sweep=PASS": ""
   },
   "resume": {
-    "same_session_after_restart=PASS": "warroom v0.1.0 \u00b7 session s_1a263a1cbbd0000 -> warroom v0.1.0 \u00b7 session s_1a263a1cbbd0000",
+    "same_session_after_restart=PASS": "warroom v0.1.0 \u00b7 session s_1a263d591fb0000 -> warroom v0.1.0 \u00b7 session s_1a263d591fb0000",
     "old_agent_token_works=PASS": "",
     "evidence_survives_restart=PASS": "",
     "missing_session_refused=PASS": "no host session at .warroom/session.json; cannot resume existing log (restore it from backup or use a different --db)\n",
@@ -86,7 +86,7 @@
     "cgroup_pids_256=PASS": "2147483648\n256\nCLIENT_OK\nNO_SESSION_OK",
     "client_file_present=PASS": "",
     "session_hidden=PASS": "",
-    "context_via_daemon_socket=PASS": "code=0 out=warroom context (protocol 1)\nnonce   nonce_1a263a25ced0194\nscope   authorized targets only\npeers\n  ag_6MIEaLQOS5uX idle  err=sandbox docker docker:mem2048m,cpu2,pids256 \u00b7 container warroom-sbx-benchdc-c37101"
+    "context_via_daemon_socket=PASS": "code=0 out=warroom context (protocol 1)\nnonce   nonce_1a263d6361e0357\nscope   authorized targets only\npeers\n  ag_2ussxv1m1IyP idle  err=sandbox docker docker:mem2048m,cpu2,pids256 \u00b7 container warroom-sbx-benchdc-b17c56"
   },
   "_failures": []
 }

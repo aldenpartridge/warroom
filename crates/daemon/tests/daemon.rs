@@ -193,3 +193,50 @@ async fn two_subscribers_receive_one_room_message() {
     let line = inbox.next_line().unwrap();
     assert!(line.contains("\"ok\":true"), "{line}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn claim_via_daemon_socket_maps_task_arg() {
+    let dir = TempDir::new();
+    let (addr, hub) = start_hub(&dir).await;
+    let hub_url = format!("http://{addr}");
+    let agent_id = "ag_daemon_claim";
+    let (token, _hash) = hub.auth.mint(
+        warroom_hub::auth::TokenKind::Agent,
+        Some(agent_id.to_string()),
+        None,
+        None,
+    );
+    warroom_hub::append(
+        &hub,
+        NewEvent::new(
+            EventType::TaskCreated,
+            Actor::host(),
+            json!({"task_id": "T-9", "title": "claim via socket"}),
+        ),
+    )
+    .unwrap();
+    warroom_hub::append(
+        &hub,
+        NewEvent::new(
+            EventType::AgentContextLoaded,
+            Actor::id(agent_id),
+            json!({"agent_id": agent_id}),
+        ),
+    )
+    .unwrap();
+    let daemon_cfg = warroom_daemon::Config {
+        hub_url: hub_url.clone(),
+        token,
+        agent: agent_id.to_string(),
+        state_file: Some(dir.0.join("daemon-claim-state.json")),
+    };
+    std::thread::spawn(move || {
+        let _ = warroom_daemon::run(daemon_cfg);
+    });
+    wait_for_daemon(&addr.to_string()).await;
+    let endpoint = warroom_daemon::endpoint(&hub_url);
+    let mut client = LineClient::connect(&endpoint);
+    client.send(json!({"id": 1, "op": "claim", "args": {"task": "T-9", "approach": "socket"}}));
+    let line = client.next_line().expect("claim reply");
+    assert!(line.contains("\"ok\":true"), "{line}");
+}

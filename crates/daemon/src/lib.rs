@@ -31,7 +31,7 @@ use interprocess::local_socket::GenericNamespaced;
 use interprocess::local_socket::{ListenerOptions, Stream, prelude::*};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use warroom_core::{Command, EventEnvelope, Intent};
+use warroom_core::{Command, EventEnvelope, EventType, Intent};
 
 /// Ring size per agent.
 pub const MAX_PER_AGENT: usize = 256;
@@ -327,7 +327,9 @@ fn route(shared: &Arc<Shared>, ev: &EventEnvelope) {
                 );
             });
         }
-        schedule_delivery_pending(shared, &target, ev.core.seq);
+        if matches!(ev.core.ty, EventType::MessageSent | EventType::NudgeSent) {
+            schedule_delivery_pending(shared, &target, ev.core.seq);
+        }
     }
 }
 
@@ -412,6 +414,17 @@ fn hub_for(shared: &Shared, args: &Value) -> Hub {
         hub.agent = agent.to_string();
     }
     hub
+}
+
+/// CLI ops name the task `task`; hub commands require `task_id`.
+fn with_task_id(args: &Value) -> Value {
+    let mut body = args.clone();
+    if let Some(obj) = body.as_object_mut()
+        && let Some(t) = args.get("task").cloned()
+    {
+        obj.entry("task_id").or_insert(t);
+    }
+    body
 }
 
 fn parse_intent(s: &str) -> Intent {
@@ -599,7 +612,7 @@ fn handle(stream: Stream, shared: Arc<Shared>) {
                 let _ = reply(conn.get_mut(), &id, r);
             }
             "claim" => {
-                let mut body = args.clone();
+                let mut body = with_task_id(&args);
                 if let Some(obj) = body.as_object_mut()
                     && let Some(v) = args.get("task_version")
                 {
@@ -610,7 +623,7 @@ fn handle(stream: Stream, shared: Arc<Shared>) {
             }
             "release" | "solve" | "block" => {
                 let kind = format!("task.{op}");
-                let r = hub.post(&kind, None, args.clone());
+                let r = hub.post(&kind, None, with_task_id(&args));
                 let _ = reply(conn.get_mut(), &id, r);
             }
             "evidence" => {
