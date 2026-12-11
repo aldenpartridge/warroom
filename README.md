@@ -194,6 +194,12 @@ Docker rejects a run when Docker does not answer.
 Install Docker or start Docker to clear the error.
 Use an unsandboxed session when Docker is absent.
 
+On macOS with colima, colima mounts only your home directory by default.
+Keep the workspace under your home directory.
+Start colima with `--mount <workspace>` for a workspace outside your home directory.
+Windows runs Linux containers only in a Linux VM.
+Docker Desktop and WSL2 both provide that VM.
+
 A container reaches the hub at the hub address from `client.json`.
 The hub address is a tailnet address in normal use.
 Test the tailnet route once on each host before you trust the sandbox.
