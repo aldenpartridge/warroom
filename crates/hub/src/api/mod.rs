@@ -231,6 +231,7 @@ pub async fn dashboard_index() -> Response {
             ("x-content-type-options", "nosniff"),
             ("x-frame-options", "DENY"),
             ("referrer-policy", "no-referrer"),
+            ("cache-control", "no-cache"),
         ],
         warroom_dashboard::index_html(),
     )
@@ -246,6 +247,7 @@ pub async fn dashboard_asset(Path(path): Path<String>) -> Response {
                 ("content-security-policy", DASHBOARD_CSP.to_string()),
                 ("x-content-type-options", "nosniff".to_string()),
                 ("x-frame-options", "DENY".to_string()),
+                ("cache-control", "no-cache".to_string()),
             ],
             bytes,
         )
