@@ -354,7 +354,7 @@ async fn sse_resumes_exactly_from_every_seq() {
     let h = start(8, 200).await;
     let max = h.hub.seq.load(Ordering::SeqCst);
     assert_eq!(max, 201, "session.created + 200 seeds");
-    for last in 0..=max {
+    for last in 1..=max {
         let res = h
             .client
             .get(h.url("/api/events"))
@@ -368,6 +368,27 @@ async fn sse_resumes_exactly_from_every_seq() {
         let got = read_ids(res, expected.len()).await;
         assert_eq!(got, expected, "resume from {last}");
     }
+    // Fresh connect (no cursor) tails live events only — no backlog replay.
+    let res = h
+        .client
+        .get(h.url("/api/events"))
+        .bearer_auth(HOST)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), 200);
+    let mut stream = res.bytes_stream();
+    let first = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+        .await
+        .expect("ready frame arrives")
+        .expect("chunk")
+        .unwrap();
+    let text = String::from_utf8_lossy(&first);
+    assert!(text.contains("event: ready"), "{text}");
+    assert!(
+        !text.contains("id: "),
+        "no backlog on fresh connect: {text}"
+    );
 }
 
 #[tokio::test]

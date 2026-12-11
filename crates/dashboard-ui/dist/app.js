@@ -614,6 +614,25 @@ function syncOperatorAfterSnapshot() {
     loadOperatorHistory();
   }
 }
+let feedQueued = false;
+let rosterQueued = false;
+function renderFeedSoon() {
+  if (feedQueued) return;
+  feedQueued = true;
+  requestAnimationFrame(() => {
+    feedQueued = false;
+    renderFeed();
+    scheduleRefresh();
+  });
+}
+function renderRosterSoon() {
+  if (rosterQueued) return;
+  rosterQueued = true;
+  requestAnimationFrame(() => {
+    rosterQueued = false;
+    renderRoster();
+  });
+}
 
 function onEvent(ev) {
   state.events.push(ev);
@@ -624,7 +643,7 @@ function onEvent(ev) {
       const list = (activityCache[step[0]] = activityCache[step[0]] || []);
       if (!list.some((s) => s.seq === ev.seq)) {
         list.push({ seq: ev.seq, title: step[1], desc: step[2] });
-        renderRoster();
+        renderRosterSoon();
       }
     }
   }
@@ -635,8 +654,7 @@ function onEvent(ev) {
       updateOperatorBadge();
     }
   }
-  renderFeed();
-  scheduleRefresh();
+  renderFeedSoon();
 }
 
 function connect() {

@@ -112,7 +112,16 @@ pub async fn events(State(hub): State<Arc<Hub>>, req: axum::extract::Request) ->
     } else {
         None
     };
-    let from = if reset.is_some() { oldest - 1 } else { last };
+    // Fresh connect (no cursor) tails live events only: the client already
+    // loaded a snapshot, and replaying the whole log would flood it. A real
+    // cursor (> 0) resumes from the durable log.
+    let from = if reset.is_some() {
+        oldest - 1
+    } else if last == 0 {
+        max_seq
+    } else {
+        last
+    };
     // Subscribe BEFORE reading the log: everything after this point is also live, and
     // the seq filter dedupes; nothing can fall in the gap.
     let live = BroadcastStream::new(hub.tx.subscribe());
