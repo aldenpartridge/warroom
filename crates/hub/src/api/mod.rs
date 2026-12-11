@@ -1359,11 +1359,16 @@ fn map_command(
                 .get("state")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| invalid("body.state required"))?;
+            let detail = body
+                .get("detail")
+                .and_then(|v| v.as_str())
+                .map(|d| d.chars().take(200).collect::<String>());
             (
                 EventType::AgentStatus,
                 serde_json::json!({
                     "agent_id": agent_id, "state": state,
                     "task_id": body.get("task_id").cloned(),
+                    "detail": detail,
                     "since_ms": now_ms(), "source": "self"
                 }),
             )

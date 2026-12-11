@@ -60,6 +60,8 @@ pub struct AgentState {
     pub status: Status,
     pub status_since_ms: i64,
     pub status_source: String,
+    #[serde(default)]
+    pub status_detail: Option<String>,
     pub context_loaded: bool,
     pub joined_ms: i64,
     pub left_ms: Option<i64>,
@@ -104,6 +106,7 @@ impl Roster {
                 status: Status::Unknown,
                 status_since_ms: ev.ts_ms,
                 status_source: "self".into(),
+                status_detail: None,
                 context_loaded: false,
                 joined_ms: ev.ts_ms,
                 left_ms: None,
@@ -222,6 +225,11 @@ impl Reduce for Roster {
                 agent.status = Status::from_str(&state);
                 agent.status_since_ms = int_field(d, "since_ms").unwrap_or(ev.ts_ms);
                 agent.status_source = source;
+                agent.status_detail = d
+                    .get("detail")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
                 agent.last_seq = ev.seq;
             }
             EventType::AgentHeartbeat => {

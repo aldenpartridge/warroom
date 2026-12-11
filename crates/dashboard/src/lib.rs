@@ -313,6 +313,10 @@ mod ui_tests {
         let css = String::from_utf8_lossy(&css);
         assert!(css.contains(".act-steps"), "timeline styles shipped");
         assert!(css.contains(".agent-card"), "card grid shipped");
+        assert!(
+            css.contains(".act-step-head"),
+            "collapsible step heads shipped"
+        );
     }
 
     #[test]

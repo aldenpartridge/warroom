@@ -1345,6 +1345,26 @@ async fn parallel_claims_same_approach_exactly_one_wins() {
 }
 
 #[tokio::test]
+async fn status_detail_reaches_roster() {
+    let h = start(8, 0).await;
+    let (agent, agent_id) = h.join().await;
+    let res = h
+        .post(
+            envelope(
+                "status",
+                json!({"state": "working", "detail": "scanning /admin routes"}),
+            ),
+            &agent,
+        )
+        .await;
+    assert_eq!(res.status(), 202);
+    let snap: Value = h.get("/api/snapshot", HOST).await.json().await.unwrap();
+    let a = &snap["state"]["roster"]["agents"][&agent_id];
+    assert_eq!(a["status"], "working");
+    assert_eq!(a["status_detail"], "scanning /admin routes");
+}
+
+#[tokio::test]
 async fn join_records_sandbox_profile_in_roster() {
     let h = start(8, 0).await;
     let joined: Value = h

@@ -137,6 +137,16 @@ enum Cmd {
         state: String,
         #[arg(long)]
         task: Option<String>,
+        /// Free-text detail shown on the agent activity timeline.
+        #[arg(long)]
+        detail: Option<String>,
+    },
+    /// Post a progress update: what you are doing right now.
+    Progress {
+        /// Short text for the activity timeline, e.g. "scanning /admin routes".
+        text: String,
+        #[arg(long)]
+        task: Option<String>,
     },
     /// End the session (host token) and revoke every token.
     Stop,
@@ -1018,12 +1028,27 @@ fn main() -> Result<()> {
                     t["title"].as_str().unwrap_or("")
                 );
             }
+            println!("Post progress as you work: warroom progress \"<current step>\"");
         }
-        Cmd::Status { state, task } => {
+        Cmd::Status {
+            state,
+            task,
+            detail,
+        } => {
             let cfg = client_cfg()?;
-            let out =
-                agent_client(&cfg).call("status", json!({ "state": state, "task_id": task }))?;
+            let out = agent_client(&cfg).call(
+                "status",
+                json!({ "state": state, "task_id": task, "detail": detail }),
+            )?;
             println!("status · seq {}", out["seq"]);
+        }
+        Cmd::Progress { text, task } => {
+            let cfg = client_cfg()?;
+            let out = agent_client(&cfg).call(
+                "status",
+                json!({ "state": "working", "task_id": task, "detail": text }),
+            )?;
+            println!("progress · seq {}", out["seq"]);
         }
         Cmd::Stop => {
             let raw = fs::read_to_string(SESSION_FILE).with_context(|| {

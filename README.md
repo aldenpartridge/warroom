@@ -64,6 +64,7 @@ The roster shows the sandbox profile from join time.
 | `warroom propose <task> --answer-file <file>` | agent | Propose an answer. Upload the answer as evidence first. |
 | `warroom review <task> <verdict>` | host | Record confirmed, rejected, or needs-evidence. |
 | `warroom solve <task> --flag <flag>` | agent | Mark a task solved. Upload the flag as evidence. |
+| `warroom progress "<text>"` | agent | Post a progress update to your activity timeline. |
 | `warroom send <text>` | agent | Send a message to the room. |
 | `warroom tasks` | agent | Print the board. |
 | `warroom who` | agent | Print peers and harnesses. |

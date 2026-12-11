@@ -19,6 +19,7 @@ let operatorHistoryLoading = false;
 let operatorBaselineSeq = 0;
 
 let activityCache = {};
+let activityStepCollapsed = new Set();
 let activityCollapsed = new Set();
 let activityLoaded = false;
 let activityTimer = null;
@@ -224,7 +225,7 @@ function actStep(ev) {
   switch (ev.type) {
     case "agent.registered": return [owner, "Joined the session", d.harness ? (d.harness.name || "") + (d.harness.version ? " " + d.harness.version : "") : ""];
     case "agent.context_loaded": return [owner, "Loaded context", "Read scope, peers and board."];
-    case "agent.status": return [owner, String(d.status || "Updated status").replace(/^./, (c) => c.toUpperCase()), cut(d.detail || d.message || "", 90)];
+    case "agent.status": return [owner, String(d.state || "Updated status").replace(/^./, (c) => c.toUpperCase()), cut(d.detail || "", 90)];
     case "agent.paused": return [owner, "Paused by the host", cut(d.reason || d.why || "", 90)];
     case "agent.resumed": return [owner, "Resumed", ""];
     case "agent.left": return [owner, "Left the session", ""];
@@ -300,10 +301,20 @@ function agentCard(id, a) {
       const ol = el("ol", "act-steps");
       steps.forEach((step, i) => {
         const current = i === steps.length - 1 && !a.left_ms;
-        const li = el("li", current ? "current" : "done");
+        const key = id + ":" + step.seq;
+        const stepCollapsed = activityStepCollapsed.has(key);
+        const li = el("li", (current ? "current" : "done") + (stepCollapsed ? " collapsed" : ""));
         const marker = el("span", "act-marker", current ? "" : "✓");
         marker.setAttribute("aria-hidden", "true");
-        li.append(marker, el("div", "act-step-title", step.title));
+        const head = el("button", "act-step-head", "");
+        head.type = "button";
+        head.setAttribute("aria-expanded", String(!stepCollapsed));
+        head.append(marker, el("span", "act-step-title", step.title));
+        head.addEventListener("click", () => {
+          if (stepCollapsed) activityStepCollapsed.delete(key); else activityStepCollapsed.add(key);
+          renderRoster();
+        });
+        li.append(head);
         if (step.desc) li.append(el("div", "act-step-desc", step.desc));
         ol.append(li);
       });
@@ -320,9 +331,7 @@ function renderRoster() {
     render($("roster"), el("p", "muted", "No agents yet."));
     return;
   }
-  const wrap = el("div", "roster");
-  wrap.append(...list.map(([id, a]) => agentCard(id, a)));
-  render($("roster"), wrap);
+  render($("roster"), ...list.map(([id, a]) => agentCard(id, a)));
   ensureActivityTimer();
   if (!activityLoaded) {
     activityLoaded = true;

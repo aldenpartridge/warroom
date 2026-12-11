@@ -147,6 +147,9 @@ fn full_cli_session_against_a_real_hub() {
     let (code, out, err) = run(&dir.0, &["claim", "T-1", "--approach", "sqlmap"]);
     assert_eq!(code, 0, "{out}{err}");
     assert!(out.contains("claimed"));
+    let (code, out, err) = run(&dir.0, &["progress", "running sqlmap against /login"]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("progress · seq"));
     let (code, out, err) = run(
         &dir.0,
         &[

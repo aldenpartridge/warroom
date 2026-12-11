@@ -207,6 +207,7 @@
         "paused": null,
         "sandbox_profile": "none",
         "status": "working",
+        "status_detail": null,
         "status_since_ms": 1700000011000,
         "status_source": "daemon"
       },
@@ -236,6 +237,7 @@
         "paused": null,
         "sandbox_profile": "none",
         "status": "offline",
+        "status_detail": null,
         "status_since_ms": 1700000018000,
         "status_source": "self"
       }

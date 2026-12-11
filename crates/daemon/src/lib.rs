@@ -499,6 +499,15 @@ impl Client {
                     "flag": args.get("flag").cloned()
                 }),
             ),
+            "status" => hub.post(
+                "status",
+                None,
+                json!({
+                    "state": args.get("state").and_then(|v| v.as_str()).unwrap_or("idle"),
+                    "task_id": args.get("task_id").cloned(),
+                    "detail": args.get("detail").cloned()
+                }),
+            ),
             other => anyhow::bail!("unsupported op {other} without a daemon"),
         }
     }
@@ -571,7 +580,8 @@ fn handle(stream: Stream, shared: Arc<Shared>) {
                     None,
                     json!({
                         "state": args.get("state").and_then(|v| v.as_str()).unwrap_or("idle"),
-                        "task_id": args.get("task_id").cloned()
+                        "task_id": args.get("task_id").cloned(),
+                        "detail": args.get("detail").cloned()
                     }),
                 );
                 let _ = reply(conn.get_mut(), &id, r);
