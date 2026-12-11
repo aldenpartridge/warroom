@@ -317,6 +317,7 @@ mod ui_tests {
             css.contains(".act-step-head"),
             "collapsible step heads shipped"
         );
+        assert!(css.contains("#view-roster"), "borderless roster shipped");
     }
 
     #[test]
