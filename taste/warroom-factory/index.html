@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · warroom factory</title>
+<style>
+  /* The canvas around the pieces, never the pieces themselves. Dark source: */
+  :root { --canvas: #141414; --canvas-ink: #8a8a8a; --canvas-ink-strong: #ededed; --canvas-panel: rgba(28,28,28,.92); --canvas-line: rgba(255,255,255,.1); }
+  /* The taste's values, named by role. Lift this block whole. */
+  :root {
+    --taste-ground: #050505;
+    --taste-dusk: #070605;
+    --taste-surface: #0e0e0e;
+    --taste-ink: #f2f2f2;
+    --taste-ink-soft: #a49d9a;
+    --taste-line: #1f1f1f;
+    --taste-accent: #ee6018;
+    --taste-accent-ink: #0a0a0a;
+    --taste-sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --taste-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --taste-radius: 10px;
+    --taste-ease: cubic-bezier(.2,0,0,1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · warroom (Factory)
+Source:   crates/dashboard-ui/dist (styles.css values read from code) · palette adapted from herdr-factory theme · captured 2026-12-10
+Feels:    a warm near-black desk for agents; dense and factual, mono for identifiers; one orange reserved for the live action; a dusk of orange dots rises behind everything
+Rules:    - Ground #050505; the page dither is halftone on #070605, 12px pitch, plume at bottom-right; panels #0e0e0e at ~80% over it
+          - Ink #f2f2f2, muted #a49d9a, dim #918b86 on hairlines #1f1f1f; accent #ee6018 only for primary action + live state
+          - Type: system sans, 14px/1.45 body; headings 600 at 16-20px, tracking -0.01em; mono 12.5px tabular for ids, seq, numbers
+          - Radius 6px on controls, 10px on panels and cards, 999px on pills; 1px borders #2e2e2e, hover turns border+text accent
+          - Motion is colour-only at 120ms, except the working dot pulsing opacity .35-1 over 1.3s; nothing under reduced-motion
+Swaps:    none — system font stacks are the source faces (ui-sans-serif / ui-monospace), so nothing is substituted or loaded
+Avoid:    light surfaces, pure-white text, saturated colour outside accent/status, gradients (halftone is the only picture), shadows on dark, weights above 600, centred body text
+-->
+
+<!-- Palette: strip by share of the page; key per colour with hex and role. -->
+<template id="palette" data-name="Palette · near-black ground, warm greys, one orange" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 120px; border-radius: 10px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px 16px; margin-top: 20px; }
+    .keys i { display: block; width: 14px; height: 14px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:34;background:#050505"></div><div style="flex:22;background:#070605"></div><div style="flex:20;background:#0e0e0e"></div><div style="flex:9;background:#f2f2f2"></div><div style="flex:6;background:#a49d9a"></div><div style="flex:4;background:#1f1f1f"></div><div style="flex:3;background:#ee6018"></div><div style="flex:2;background:linear-gradient(90deg,#1b0d07,#6f280c,#c84911,#e8661c,#ff8a38,#ffc07f)"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#050505"></i>#050505<div class="role">ground · canvas, statusbar</div></div>
+      <div><i style="background:#070605"></i>#070605<div class="role">dusk · halftone field base</div></div>
+      <div><i style="background:#0e0e0e"></i>#0e0e0e<div class="role">surface · panels, cards</div></div>
+      <div><i style="background:#121212"></i>#121212<div class="role">surface-2 · selected, hover</div></div>
+      <div><i style="background:#f2f2f2"></i>#f2f2f2<div class="role">ink · text</div></div>
+      <div><i style="background:#a49d9a"></i>#a49d9a<div class="role">muted · secondary text</div></div>
+      <div><i style="background:#918b86"></i>#918b86<div class="role">dim · labels, timestamps</div></div>
+      <div><i style="background:#1f1f1f"></i>#1f1f1f<div class="role">hairline · panel borders</div></div>
+      <div><i style="background:#2e2e2e"></i>#2e2e2e<div class="role">line-strong · control borders</div></div>
+      <div><i style="background:#ee6018"></i>#ee6018<div class="role">accent · primary action, live</div></div>
+      <div><i style="background:#8fd18f"></i>#8fd18f<div class="role">done · status only</div></div>
+      <div><i style="background:#d8b64a"></i>#d8b64a<div class="role">working · status only</div></div>
+      <div><i style="background:#e2695a"></i>#e2695a<div class="role">blocked · status only</div></div>
+      <div><i style="background:linear-gradient(90deg,#1b0d07,#ff8a38,#ffc07f)"></i>#ff8a38<div class="role">halftone ramp · dots only</div></div>
+    </div>
+  </div>
+</template>
+
+<!-- Fonts: the system stacks the source ships, weights as used. -->
+<template id="fonts" data-name="Fonts · system sans and mono, no webfont" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: end; }
+    .aa { font-size: 96px; line-height: .8; letter-spacing: -0.03em; font-weight: 600; }
+    .set { font-size: 14px; line-height: 20px; color: var(--taste-ink-soft); word-break: break-all; }
+    .mono-set { font-family: var(--taste-mono); font-size: 12.5px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--taste-line); font-size: 20px; }
+    .weights span { font-size: 12px; font-weight: 400; color: var(--taste-ink-soft); white-space: nowrap; }
+    .name { grid-column: 1 / -1; margin-top: 12px; font-size: 12.5px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:600">Find the flag <span>600 · headings, wordmark</span></div>
+      <div style="font-weight:500">Find the flag <span>500 · titles, buttons</span></div>
+      <div style="font-weight:400">Find the flag <span>400 · body, captions</span></div>
+      <div style="font-family:var(--taste-mono);font-size:16px">ag_7f2ka9 · seq 1042 <span>mono 400 · ids, numbers</span></div>
+    </div>
+    <div class="name">sans: ui-sans-serif stack · mono: ui-monospace stack · loaded: nothing</div>
+  </div>
+</template>
+
+<!-- Type scale: every style in use, largest first, at real size. -->
+<template id="type-scale" data-name="Type scale · heading to dim label" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 210px; align-items: baseline; gap: 24px; padding: 13px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 26px; }
+    .row:last-child { padding-bottom: 26px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .caps { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: #918b86; }
+  </style>
+  <div class="row"><span style="font:600 20px/26px var(--taste-sans)">Coordinate the room</span><span class="label">h1 · 600 · 20/26 · −0.01em</span></div>
+  <div class="row"><span style="font:600 16px/22px var(--taste-sans);letter-spacing:-.01em">Open · 2</span><span class="label">h2 / wordmark · 600 · 16/22</span></div>
+  <div class="row"><span style="font:400 14px/20px var(--taste-sans)">The flag is behind the admin panel, past the second hop.</span><span class="label">body · 400 · 14/20 · 1.45</span></div>
+  <div class="row"><span style="font:400 13px/18px var(--taste-sans);color:var(--taste-ink-soft)">alice is working on sqlmap</span><span class="label">small · 400 · 13/18</span></div>
+  <div class="row"><span style="font-family:var(--taste-mono);font-size:12.5px">ev_91kd · 4096 bytes · seq 88</span><span class="label">mono · 400 · 12.5/17 · tabular</span></div>
+  <div class="row"><span class="caps">Workstreams</span><span class="label">label · 400 · 10.5/14 · +.06em caps</span></div>
+</template>
+
+<!-- Signature: the halftone dusk, drawn with the source's own field math. -->
+<template id="signature" data-name="Signature · halftone dusk over the landing" data-w="960" data-h="520">
+  <style>
+    :host { display: block; position: relative; height: 100%; overflow: hidden; background: var(--taste-dusk); color: var(--taste-ink); font-family: var(--taste-sans); }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .inner { position: relative; padding: 56px 64px; max-width: 680px; }
+    h2 { margin: 0 0 10px; font-size: 34px; line-height: 1.15; font-weight: 400; letter-spacing: -0.01em; }
+    .sub { margin: 0 0 26px; font-size: 14px; color: var(--taste-ink-soft); }
+    .card { background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: 10px; padding: 14px 16px; font-family: var(--taste-mono); font-size: 12.5px; color: var(--taste-ink-soft); }
+    .card b { color: var(--taste-ink); font-weight: 500; }
+  </style>
+  <canvas aria-label="Orange halftone dot dusk rising from the bottom right"></canvas>
+  <div class="inner">
+    <h2>What should the room work on?</h2>
+    <p class="sub">Paste a dashboard link, or a token.</p>
+    <div class="card"><b>warroom://</b>100.x.y.z:7777?token=…</div>
+  </div>
+</template>
+<script>
+  taste.setup('signature', (root) => {
+    const cv = root.querySelector('canvas');
+    const ctx = cv.getContext('2d');
+    const RAMP = [[0,'#1b0d07'],[0.40,'#6f280c'],[0.72,'#c84911'],[0.90,'#e8661c'],[0.97,'#ff8a38'],[1,'#ffc07f']]
+      .map(([v,c]) => [v, [1,3,5].map(i => parseInt(c.slice(i,i+2),16))]);
+    const blob = (x,y,cx,cy,sx,sy) => Math.exp(-(((x-cx)/sx)**2 + ((y-cy)/sy)**2));
+    const light = (x,y) => {
+      let v = 0.95*blob(x,y,1.02,1.06,0.28,0.36) + 0.30*blob(x,y,0.92,0.44,0.50,0.60)
+        + 0.60*blob(x,y,0.96,0.48,0.14,0.48) + 0.55*blob(x,y,0.68,0.80,0.31,0.24)
+        + 0.18*blob(x,y,0.55,0.55,0.22,0.16) + 0.16*blob(x,y,0.80,0.24,0.10,0.14)
+        + 0.12*blob(x,y,0.62,0.40,0.09,0.10) + 0.22*blob(x,y,0.06,0.02,0.16,0.10);
+      v *= 1 - 0.45*blob(x,y,0.50,0.46,0.24,0.24);
+      return Math.max(0, Math.min(1, v)) + 0.09;
+    };
+    const grain = (cx,cy) => (((cx*7 + cy*13) % 5) - 2);
+    const colour = (v) => {
+      for (let i = 0; i < RAMP.length - 1; i++) {
+        const [lo,a] = RAMP[i], [hi,b] = RAMP[i+1];
+        if (v <= hi) { const t = hi === lo ? 0 : (v-lo)/(hi-lo); return `rgb(${a.map((x,j) => Math.round(x+(b[j]-x)*t)).join(',')})`; }
+      }
+      return '#ffc07f';
+    };
+    const draw = () => {
+      const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+      cv.width = W; cv.height = H;
+      ctx.fillStyle = '#070605'; ctx.fillRect(0,0,W,H);
+      const P = 7;
+      for (let row = 0, y = P/2; y < H; row++, y += P) {
+        for (let col = 0, x = P/2; x < W; col++, x += P) {
+          const v = light(x/W, y/H) + grain(col,row)*0.014;
+          if (v <= 0.045) continue;
+          const r = Math.max(0.6, (0.10 + 0.34*Math.pow(v,1.2))*P) * (1 + grain(row,col)*0.02);
+          ctx.fillStyle = colour(Math.min(0.985, v));
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+        }
+      }
+    };
+    draw();
+    const ro = new ResizeObserver(draw); ro.observe(cv);
+    return () => ro.disconnect();
+  });
+</script>
+<!-- Buttons and badges, every state the source has. -->
+<template id="buttons" data-name="Button · primary, secondary, ghost, badges" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 14px 18px; padding: 28px; align-items: center; }
+    .label { font-size: 12px; color: var(--taste-ink-soft); }
+    button { font: 500 13px/1 var(--taste-sans); border-radius: 6px; padding: 7px 12px; cursor: pointer; background: var(--taste-ground); color: var(--taste-ink); border: 1px solid #2e2e2e; transition: border-color 120ms var(--taste-ease), color 120ms var(--taste-ease); }
+    .primary { background: var(--taste-accent); border-color: var(--taste-accent); color: var(--taste-accent-ink); font-weight: 500; padding: 8px 14px; }
+    .btn:hover, .btn.is-hover { border-color: var(--taste-accent); color: var(--taste-accent); }
+    .primary:hover, .primary.is-hover { filter: brightness(1.06); color: var(--taste-accent-ink); }
+    .ghost { border-color: transparent; color: var(--taste-ink-soft); }
+    .ghost:hover, .ghost.is-hover { color: var(--taste-ink); background: #121212; }
+    button:focus-visible, .is-focus { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 999px; border: 1px solid #2e2e2e; font-size: 11px; color: var(--taste-ink-soft); }
+    .badge.accent { border-color: var(--taste-accent); color: var(--taste-accent); }
+    .send { width: 32px; height: 32px; padding: 0; border-radius: 999px; background: var(--taste-accent); border-color: var(--taste-accent); color: var(--taste-accent-ink); font-size: 15px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="grid">
+    <span class="label">rest</span><span class="label">hover</span><span class="label">focus</span><span class="label">badges</span>
+    <button class="primary" type="button">Connect</button>
+    <button class="primary is-hover" type="button">Connect</button>
+    <button class="primary is-focus" type="button">Connect</button>
+    <span><span class="badge">🔒 docker:mem2048m</span> <span class="badge accent">context loaded</span></span>
+    <button class="btn" type="button">Reveal</button>
+    <button class="btn is-hover" type="button">Reveal</button>
+    <button class="btn is-focus" type="button">Reveal</button>
+    <span><button class="send" type="button" aria-label="Send">↑</button> <button class="ghost" type="button">Cancel</button></span>
+  </div>
+</template>
+
+<!-- Task card as it sits in a board column. -->
+<template id="task-card" data-name="Card · task in a column, claim and proposal badges" data-w="480">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; }
+    .col { background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: var(--taste-radius); padding: 8px; min-height: 80px; }
+    .col h3 { margin: 0 0 8px 2px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--taste-ink-soft); }
+    .card { border: 1px solid var(--taste-line); border-radius: var(--taste-radius); background: var(--taste-ground); padding: 8px 12px; }
+    .title { font-size: 13px; font-weight: 500; }
+    .meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-size: 12px; color: #918b86; font-family: var(--taste-mono); }
+    .badge { display: inline-flex; padding: 0 6px; border-radius: 999px; border: 1px solid #2e2e2e; font-size: 11px; font-family: var(--taste-sans); color: var(--taste-ink-soft); }
+    .badge.accent { border-color: var(--taste-accent); color: var(--taste-accent); }
+  </style>
+  <div class="wrap"><div class="col"><h3>Claimed · 1</h3>
+    <div class="card"><div class="title">Find the flag</div>
+      <div class="meta"><span>T-1</span><span>claimed</span><span class="badge accent">1 claim</span><span class="badge">proposal</span></div></div>
+  </div></div>
+</template>
+
+<!-- Roster row: dot, name, mono id, capability badges, status line. -->
+<template id="roster-row" data-name="Row · agent with sandbox badge, sidebar variant" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; display: grid; gap: 10px; }
+    .agent { display: flex; align-items: center; gap: 12px; border: 1px solid var(--taste-line); border-radius: var(--taste-radius); padding: 12px; background: var(--taste-surface); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #918b86; flex: none; }
+    .name { font-weight: 500; font-size: 14px; }
+    .id { font-family: var(--taste-mono); font-size: 12.5px; color: #918b86; }
+    .grow { flex: 1; min-width: 0; }
+    .caps { display: flex; gap: 4px; flex-wrap: wrap; }
+    .badge { display: inline-flex; padding: 0 6px; border-radius: 999px; border: 1px solid #2e2e2e; font-size: 11px; color: var(--taste-ink-soft); background: var(--taste-surface); }
+    .badge.accent { border-color: var(--taste-accent); color: var(--taste-accent); }
+    .status { font-size: 12px; color: #918b86; white-space: nowrap; }
+    .side { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px; font-size: 13px; }
+    .side .harness { margin-left: auto; font-size: 12px; color: #918b86; }
+  </style>
+  <div class="wrap">
+    <div class="agent"><span class="dot"></span>
+      <div class="grow"><div class="name">alice</div><div class="id">ag_VB1pZpNVgFrM</div></div>
+      <div class="caps"><span class="badge accent">context loaded</span><span class="badge">🔒 docker:mem2048m,cpu2,pids256</span></div>
+      <div class="status">idle · omp</div></div>
+    <div class="side"><span class="dot"></span><span>alice</span><span class="harness">omp · 🔒</span></div>
+  </div>
+</template>
+
+<template id="pull-tab" data-name="Pull-tab · Chat tab closed and open" data-w="480">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .scene { position: relative; height: 300px; overflow: hidden; }
+    .scene + .scene { border-top: 1px solid var(--taste-line); }
+    .panel { position: absolute; top: 10px; right: 10px; bottom: 10px; width: 150px; background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: var(--taste-radius); padding: 12px; font-size: 13px; color: var(--taste-ink-soft); }
+    .tab { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 7px; background: var(--taste-surface); border: 1px solid #2e2e2e; border-right: 0; border-radius: 8px 0 0 8px; box-shadow: -3px 0 10px rgb(0 0 0 / .35); color: var(--taste-ink-soft); cursor: grab; touch-action: none; }
+    .tab::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 8px 0 0 8px; background: var(--taste-accent); }
+    .tab:hover, .tab:focus-visible { color: var(--taste-accent); border-color: var(--taste-accent); }
+    .tab:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .grip { width: 14px; height: 22px; border-radius: 3px; background: repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 6px); }
+    .tab .word { writing-mode: vertical-rl; font-family: var(--taste-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+    .open .tab { right: 160px; }
+    .open .panel { display: block; }
+    .closed .panel { display: none; }
+    @media (prefers-reduced-motion: reduce) { .tab { transition: none; } }
+  </style>
+  <div class="scene closed"><button class="tab" type="button" aria-label="Chat panel — drag or press to toggle"><span class="grip"></span><span class="word">Chat</span></button></div>
+  <div class="scene open"><div class="panel">Chat<br><span style="font-size:12px;color:#918b86">context loaded · 🔒 docker</span></div><button class="tab" type="button" aria-label="Chat panel — drag or press to toggle"><span class="grip"></span><span class="word">Chat</span></button></div>
+</template>
+
+<!-- Inputs and the composer card. -->
+<template id="inputs" data-name="Input · text field, composer, focus ring" data-w="520">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; display: grid; gap: 14px; }
+    .card { border: 1px solid var(--taste-line); border-radius: var(--taste-radius); background: var(--taste-surface); padding: 12px; display: grid; gap: 10px; }
+    label { font-size: 13px; color: var(--taste-ink-soft); }
+    input { font: 14px var(--taste-sans); color: var(--taste-ink); background: var(--taste-ground); border: 1px solid #2e2e2e; border-radius: 6px; padding: 6px 8px; width: 100%; box-sizing: border-box; }
+    input:focus-visible, input.is-focus { outline: 2px solid var(--taste-accent); outline-offset: 1px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row input { flex: 1; border-radius: 10px; background: var(--taste-surface); }
+    .send { width: 32px; height: 32px; flex: none; border-radius: 999px; background: var(--taste-accent); border: 1px solid var(--taste-accent); color: var(--taste-accent-ink); font-size: 15px; cursor: pointer; }
+    .send:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .hint { font-size: 12px; color: #918b86; }
+  </style>
+  <div class="wrap">
+    <div class="card">
+      <label for="taste-token">Token or link</label>
+      <input id="taste-token" placeholder="warroom://100.x.y.z:7777?token=…">
+      <div class="hint">0600 on disk. The cap is capabilities, not possession.</div>
+    </div>
+    <div class="row"><input class="chat" placeholder="Message operators" aria-label="Message operators"><button class="send" type="button" aria-label="Send">↑</button></div>
+  </div>
+</template>
+
+<!-- Motion: the working dot, looping calmly, pausable. -->
+<template id="motion-dot" data-name="Motion · working dot pulse, 1.3s" data-w="420" data-h="220">
+  <style>
+    :host { display: block; position: relative; height: 100%; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: flex; align-items: center; gap: 14px; padding: 72px 40px; font-size: 14px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: #d8b64a; animation: pulse 1.3s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+    .paused .dot { animation-play-state: paused; opacity: 1; }
+    .pause { position: absolute; right: 12px; bottom: 12px; font: 12px var(--taste-sans); background: none; border: 0; color: var(--taste-ink-soft); cursor: pointer; }
+    .pause:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 2px; }
+    @media (prefers-reduced-motion: reduce) { .dot { animation: none; opacity: 1; } }
+  </style>
+  <div class="row"><span class="dot"></span><span>alice is working</span><span style="color:#918b86">· #d8b64a, opacity .35–1</span></div>
+  <button class="pause" type="button">Pause</button>
+</template>
+<script>
+  taste.setup('motion-dot', (root) => {
+    const btn = root.querySelector('.pause');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { btn.hidden = true; return; }
+    btn.addEventListener('click', () => {
+      const paused = root.classList.toggle('paused');
+      btn.textContent = paused ? 'Play' : 'Pause';
+    });
+  });
+</script>
+
+<!-- Application: the taste on a thing the source does not have. -->
+<template id="application" data-name="Application · sandbox policy card" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { margin: 24px; background: var(--taste-surface); border: 1px solid var(--taste-line); border-radius: var(--taste-radius); padding: 18px; }
+    h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+    .sub { margin: 0 0 14px; font-size: 13px; color: var(--taste-ink-soft); }
+    .rows { display: grid; }
+    .rows div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-top: 1px solid var(--taste-line); font-size: 13px; }
+    .rows div:first-child { border-top: 0; }
+    .rows b { font-family: var(--taste-mono); font-size: 12.5px; font-weight: 400; color: var(--taste-ink); white-space: nowrap; }
+    .badge { display: inline-flex; padding: 0 6px; border-radius: 999px; border: 1px solid #2e2e2e; font-size: 11px; color: var(--taste-ink-soft); }
+    .badge.accent { border-color: var(--taste-accent); color: var(--taste-accent); }
+    .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+    button { font: 500 13px/1 var(--taste-sans); background: var(--taste-accent); border: 1px solid var(--taste-accent); color: var(--taste-accent-ink); border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="card">
+    <h3>Sandbox policy</h3>
+    <p class="sub">What an agent container may hold, see and spend.</p>
+    <div class="rows">
+      <div><span>Profile</span><b>🔒 docker:mem2048m,cpu2,pids256</b></div>
+      <div><span>Workspace mount</span><b>/workspace · .warroom hidden</b></div>
+      <div><span>Network</span><b>warroom-sbx · icc off</b></div>
+      <div><span>Host token</span><span class="badge accent">never mounted</span></div>
+    </div>
+    <div class="foot"><span style="font-size:12px;color:#918b86">seq 1042 · applied at join</span><button type="button">Apply</button></div>
+  </div>
+</template>
+<!-- Themes: same grounds and field, accent + halftone ramp change. -->
+<template id="themes" data-name="Themes · eight accents on the same grayscale" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; display: grid; gap: 12px; }
+    .row { display: grid; grid-template-columns: 84px 1fr auto; align-items: center; gap: 14px; }
+    .name { font-size: 13px; font-weight: 500; }
+    .ramp { height: 18px; border-radius: 6px; outline: 1px solid var(--taste-line); }
+    .btn { font: 500 12px/1 var(--taste-sans); border-radius: 6px; padding: 7px 12px; border: 1px solid transparent; }
+    .btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    .hex { font-family: var(--taste-mono); font-size: 12px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="row"><span class="name">Factory</span><span class="ramp" style="background:linear-gradient(90deg,#1b0d07,#6f280c,#c84911,#e8661c,#ff8a38,#ffc07f)"></span><span><span class="hex">#ee6018</span> <button class="btn" type="button" style="background:#ee6018;color:#0a0a0a">Go</button></span></div>
+    <div class="row"><span class="name">Fern</span><span class="ramp" style="background:linear-gradient(90deg,#0c130e,#2c4634,#4e7a5e,#628f6e,#74a57f,#bcd8c1)"></span><span><span class="hex">#74a57f</span> <button class="btn" type="button" style="background:#74a57f;color:#0a0a0a">Go</button></span></div>
+    <div class="row"><span class="name">Glacier</span><span class="ramp" style="background:linear-gradient(90deg,#0a1118,#33465e,#67809f,#93b4d4,#b9d6f2,#eaf4fe)"></span><span><span class="hex">#b9d6f2</span> <button class="btn" type="button" style="background:#b9d6f2;color:#0a0a0a">Go</button></span></div>
+    <div class="row"><span class="name">Ember</span><span class="ramp" style="background:linear-gradient(90deg,#160807,#631510,#ad2618,#dd3a2a,#f24333,#ffab9e)"></span><span><span class="hex">#f24333</span> <button class="btn" type="button" style="background:#f24333;color:#f2f2f2">Go</button></span></div>
+    <div class="row"><span class="name">Slate</span><span class="ramp" style="background:linear-gradient(90deg,#0b0c12,#22242f,#33364a,#454963,#4a4e69,#9ea2bc)"></span><span><span class="hex">#4a4e69</span> <button class="btn" type="button" style="background:#4a4e69;color:#f2f2f2">Go</button></span></div>
+    <div class="row"><span class="name">Rosé</span><span class="ramp" style="background:linear-gradient(90deg,#140809,#57262f,#94404f,#c26172,#db7f8e,#f3c3cb)"></span><span><span class="hex">#db7f8e</span> <button class="btn" type="button" style="background:#db7f8e;color:#0a0a0a">Go</button></span></div>
+    <div class="row"><span class="name">Abyss</span><span class="ramp" style="background:linear-gradient(90deg,#010a09,#022926,#03332e,#043f3a,#004643,#8fc7bd)"></span><span><span class="hex">#004643</span> <button class="btn" type="button" style="background:#004643;color:#f2f2f2">Go</button></span></div>
+    <div class="row"><span class="name">Matcha</span><span class="ramp" style="background:linear-gradient(90deg,#0b140d,#2c4f35,#55855f,#74b381,#88d498,#d9f2de)"></span><span><span class="hex">#88d498</span> <button class="btn" type="button" style="background:#88d498;color:#0a0a0a">Go</button></span></div>
+  </div>
+</template>
+</body>
+</html>

@@ -1,0 +1,301 @@
+{
+  "alerts": {
+    "duplicates": [
+      {
+        "agents": [
+          "ag_alice",
+          "ag_bob"
+        ],
+        "at_ms": 1700000048000,
+        "explain": "same path",
+        "features": [
+          "path"
+        ],
+        "score": 0.9,
+        "tasks": [
+          "T-1"
+        ]
+      }
+    ],
+    "last_usage_ms": {
+      "ag_alice": 1700000013000,
+      "ag_bob": 1700000014000
+    },
+    "loops": [
+      {
+        "agents": [
+          "ag_alice",
+          "ag_bob"
+        ],
+        "at_ms": 1700000047000,
+        "messages": 6,
+        "sample_seqs": [
+          20,
+          21
+        ],
+        "similarity": 0.87,
+        "window_ms": 300000
+      }
+    ],
+    "open": {},
+    "rate_limit_streak": {
+      "ag_alice": 1
+    },
+    "resolved": {
+      "al_1": {
+        "alert_id": "al_1",
+        "evidence": {
+          "minutes": 12
+        },
+        "explain": "no progress",
+        "kind": "stuck",
+        "raised_ms": 1700000045000,
+        "resolution": "unstuck",
+        "resolved_ms": 1700000046000,
+        "severity": "warn",
+        "subject": {
+          "agent_id": "ag_alice"
+        }
+      }
+    }
+  },
+  "board": {
+    "challenges": {
+      "ctfd:12": {
+        "category": "web",
+        "ext_id": "12",
+        "name": "SQL 101",
+        "platform": "ctfd",
+        "points": 100,
+        "solves": 5,
+        "state": "open",
+        "task_id": "T-1",
+        "updated_ms": 1700000041000
+      }
+    },
+    "tasks": {
+      "T-1": {
+        "blocked_on": null,
+        "claims": [],
+        "created_ms": 1700000026000,
+        "description": "web",
+        "done_when": "flag",
+        "evidence": [
+          "ev_1"
+        ],
+        "id": "T-1",
+        "paths": [
+          "/admin"
+        ],
+        "platform_ref": {
+          "ext_id": "12",
+          "platform": "ctfd"
+        },
+        "priority": "urgent",
+        "proposed": null,
+        "solution": {
+          "at_ms": 1700000035000,
+          "by": "ag_alice",
+          "evidence_id": "ev_1",
+          "summary": "sqli"
+        },
+        "state": "solved",
+        "title": "Find the flag",
+        "updated_ms": 1700000037000,
+        "version": 8
+      },
+      "T-2": {
+        "blocked_on": "captcha",
+        "claims": [],
+        "created_ms": 1700000027000,
+        "description": "pwn",
+        "done_when": null,
+        "evidence": [],
+        "id": "T-2",
+        "paths": [],
+        "platform_ref": null,
+        "priority": "normal",
+        "proposed": null,
+        "solution": null,
+        "state": "open",
+        "title": "Second",
+        "updated_ms": 1700000036000,
+        "version": 3
+      }
+    }
+  },
+  "evidence": {
+    "items": {
+      "ev_1": {
+        "added_ms": 1700000037000,
+        "agent_id": "ag_alice",
+        "blob_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "encrypted": true,
+        "evidence_id": "ev_1",
+        "kind": "flag",
+        "masked": [],
+        "mime": "text/plain",
+        "reveals": [
+          {
+            "at_ms": 1700000038000,
+            "by": "host",
+            "field": "flag",
+            "reason": "review"
+          }
+        ],
+        "review": {
+          "at_ms": 1700000039000,
+          "by": "host",
+          "note": "ok",
+          "verdict": "accepted"
+        },
+        "size": 20,
+        "sources": [
+          {
+            "ts_ms": 1700000037000,
+            "url": "https://chal.example.com"
+          }
+        ],
+        "task_id": "T-1"
+      }
+    }
+  },
+  "notify": {
+    "by_dedupe": {
+      "al_1": 1
+    },
+    "outbox": {
+      "1": {
+        "class": "alert",
+        "created_ms": 1700000049000,
+        "dedupe_key": "al_1",
+        "id": 1,
+        "seq": 49,
+        "state": {
+          "latency_ms": 120,
+          "state": "sent",
+          "status_code": 204
+        }
+      }
+    }
+  },
+  "roster": {
+    "agents": {
+      "ag_alice": {
+        "caps": {
+          "can_receive_while_idle": false,
+          "reports_status": true,
+          "reports_usage": true,
+          "supports_attachments": false,
+          "supports_hooks": true,
+          "supports_mcp": true,
+          "tier": "T1",
+          "wake_mechanism": "hook_turn"
+        },
+        "context_loaded": true,
+        "delivery_pending": {},
+        "errors": 1,
+        "harness": "omp",
+        "harness_version": "1.2",
+        "id": "ag_alice",
+        "joined_ms": 1700000007000,
+        "last_seq": 12,
+        "left_ms": null,
+        "name": "alice-omp",
+        "owner_login": "alice",
+        "owner_node": "node-a",
+        "paused": null,
+        "sandbox_profile": "none",
+        "status": "working",
+        "status_since_ms": 1700000011000,
+        "status_source": "daemon"
+      },
+      "ag_bob": {
+        "caps": {
+          "can_receive_while_idle": false,
+          "reports_status": true,
+          "reports_usage": true,
+          "supports_attachments": false,
+          "supports_hooks": true,
+          "supports_mcp": true,
+          "tier": "T1",
+          "wake_mechanism": "hook_turn"
+        },
+        "context_loaded": false,
+        "delivery_pending": {},
+        "errors": 0,
+        "harness": "claude",
+        "harness_version": "2.0",
+        "id": "ag_bob",
+        "joined_ms": 1700000008000,
+        "last_seq": 9,
+        "left_ms": 1700000018000,
+        "name": "bob-claude",
+        "owner_login": "bob",
+        "owner_node": "node-b",
+        "paused": null,
+        "sandbox_profile": "none",
+        "status": "offline",
+        "status_since_ms": 1700000018000,
+        "status_source": "self"
+      }
+    },
+    "session": {
+      "ended_ms": 1700000058000,
+      "hub_version": "0.1.0",
+      "paused": false,
+      "policy": {
+        "auto_submit": true
+      },
+      "protocol_major": 1,
+      "scope": {
+        "digest": "sha256:def",
+        "out_of_scope": [],
+        "profile": "ctf",
+        "rules": [],
+        "statement": "updated scope",
+        "targets": [
+          "https://chal.example.com"
+        ]
+      },
+      "session_id": "sess_golden",
+      "started_ms": 1700000000000
+    }
+  },
+  "spend": {
+    "by_agent": {
+      "ag_alice": {
+        "cache_read": {
+          "known": 100
+        },
+        "cache_write": {
+          "known": 50
+        },
+        "cost_minor": {
+          "known": 42
+        },
+        "currency": "USD",
+        "source": "harness",
+        "tokens_in": {
+          "known": 1200
+        },
+        "tokens_out": {
+          "known": 300
+        },
+        "updated_ms": 1700000013000
+      },
+      "ag_bob": {
+        "cache_read": "unknown",
+        "cache_write": "unknown",
+        "cost_minor": "unknown",
+        "currency": null,
+        "source": "unknown",
+        "tokens_in": "unknown",
+        "tokens_out": "unknown",
+        "updated_ms": 1700000014000
+      }
+    },
+    "reporting": 1,
+    "total": 2
+  }
+}

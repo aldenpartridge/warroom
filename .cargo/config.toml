@@ -1,0 +1,4 @@
+# No source replacement, no registry mirror, no network overrides: dependencies
+# resolve from crates.io exactly as pinned in Cargo.toml, and Cargo.lock is committed.
+[net]
+retry = 3

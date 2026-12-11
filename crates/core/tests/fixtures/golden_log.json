@@ -1,0 +1,854 @@
+[
+ {
+  "seq": 1,
+  "ts_ms": 1700000001000,
+  "type": "session.created",
+  "actor": "host",
+  "data": {
+   "session_id": "sess_golden",
+   "host_agent_id": "ag_host",
+   "scope": {
+    "profile": "ctf",
+    "statement": "test scope",
+    "targets": [],
+    "out_of_scope": [],
+    "rules": [],
+    "digest": "sha256:abc"
+   },
+   "policy": {
+    "auto_submit": false
+   },
+   "protocol_major": 1,
+   "hub_version": "0.1.0",
+   "started_ms": 1700000000000
+  }
+ },
+ {
+  "seq": 2,
+  "ts_ms": 1700000002000,
+  "type": "session.scope_updated",
+  "actor": "host",
+  "data": {
+   "old_digest": "sha256:abc",
+   "new_scope": {
+    "profile": "ctf",
+    "statement": "updated scope",
+    "targets": [
+     "https://chal.example.com"
+    ],
+    "out_of_scope": [],
+    "rules": [],
+    "digest": "sha256:def"
+   },
+   "reason": "narrowed"
+  }
+ },
+ {
+  "seq": 3,
+  "ts_ms": 1700000003000,
+  "type": "session.policy_updated",
+  "actor": "host",
+  "data": {
+   "old": {
+    "auto_submit": false
+   },
+   "new": {
+    "auto_submit": true
+   },
+   "reason": "host"
+  }
+ },
+ {
+  "seq": 4,
+  "ts_ms": 1700000004000,
+  "type": "session.paused",
+  "actor": "host",
+  "data": {
+   "reason": "host pause"
+  }
+ },
+ {
+  "seq": 5,
+  "ts_ms": 1700000005000,
+  "type": "session.resumed",
+  "actor": "host",
+  "data": {}
+ },
+ {
+  "seq": 6,
+  "ts_ms": 1700000006000,
+  "type": "session.snapshot_created",
+  "actor": "system",
+  "data": {
+   "through_seq": 5,
+   "schema_v": 1,
+   "state_sha256": "ab"
+  }
+ },
+ {
+  "seq": 7,
+  "ts_ms": 1700000007000,
+  "type": "agent.registered",
+  "actor": "ag_alice",
+  "data": {
+   "agent_id": "ag_alice",
+   "name": "alice-omp",
+   "owner": {
+    "login": "alice",
+    "node": "node-a"
+   },
+   "harness": {
+    "name": "omp",
+    "version": "1.2"
+   },
+   "model": "m",
+   "sandbox_profile": "none",
+   "caps": {
+    "tier": "T1",
+    "can_receive_while_idle": false,
+    "wake_mechanism": "hook_turn",
+    "reports_status": true,
+    "reports_usage": true,
+    "supports_hooks": true,
+    "supports_mcp": true,
+    "supports_attachments": false
+   },
+   "transport": {
+    "tier": "T1",
+    "wake": "hook_turn"
+   },
+   "instruction": {
+    "path": "AGENTS.md",
+    "digest": "sha256:x",
+    "template_version": "1"
+   },
+   "client_version": "0.1.0"
+  }
+ },
+ {
+  "seq": 8,
+  "ts_ms": 1700000008000,
+  "type": "agent.registered",
+  "actor": "ag_bob",
+  "data": {
+   "agent_id": "ag_bob",
+   "name": "bob-claude",
+   "owner": {
+    "login": "bob",
+    "node": "node-b"
+   },
+   "harness": {
+    "name": "claude",
+    "version": "2.0"
+   },
+   "model": "m2",
+   "sandbox_profile": "none",
+   "caps": {
+    "tier": "T1",
+    "can_receive_while_idle": false,
+    "wake_mechanism": "hook_turn",
+    "reports_status": true,
+    "reports_usage": true,
+    "supports_hooks": true,
+    "supports_mcp": false,
+    "supports_attachments": false
+   },
+   "transport": {
+    "tier": "T1",
+    "wake": "poll"
+   },
+   "instruction": {
+    "path": "CLAUDE.md",
+    "digest": "sha256:y",
+    "template_version": "1"
+   },
+   "client_version": "0.1.0"
+  }
+ },
+ {
+  "seq": 9,
+  "ts_ms": 1700000009000,
+  "type": "agent.capabilities_updated",
+  "actor": "ag_bob",
+  "data": {
+   "agent_id": "ag_bob",
+   "caps": {
+    "tier": "T1",
+    "can_receive_while_idle": false,
+    "wake_mechanism": "hook_turn",
+    "reports_status": true,
+    "reports_usage": true,
+    "supports_hooks": true,
+    "supports_mcp": true,
+    "supports_attachments": false
+   },
+   "source": "verified",
+   "changed": [
+    "supports_mcp"
+   ]
+  }
+ },
+ {
+  "seq": 10,
+  "ts_ms": 1700000010000,
+  "type": "agent.context_loaded",
+  "actor": "ag_alice",
+  "data": {
+   "agent_id": "ag_alice",
+   "protocol_version": "1",
+   "template_digest": "sha256:x",
+   "scope_digest": "sha256:def",
+   "nonce": "n-1"
+  }
+ },
+ {
+  "seq": 11,
+  "ts_ms": 1700000011000,
+  "type": "agent.status",
+  "actor": "ag_alice",
+  "data": {
+   "agent_id": "ag_alice",
+   "state": "working",
+   "task_id": "T-1",
+   "since_ms": 1700000011000,
+   "source": "self"
+  }
+ },
+ {
+  "seq": 12,
+  "ts_ms": 1700000012000,
+  "type": "agent.heartbeat",
+  "actor": "ag_alice",
+  "data": {
+   "agent_id": "ag_alice",
+   "state": "working",
+   "queue_depth": 0,
+   "observed_ms": 1700000012000,
+   "source": "daemon"
+  }
+ },
+ {
+  "seq": 13,
+  "ts_ms": 1700000013000,
+  "type": "agent.usage",
+  "actor": "ag_alice",
+  "data": {
+   "agent_id": "ag_alice",
+   "window_ms": 60000,
+   "tokens_in": 1200,
+   "tokens_out": 300,
+   "cache_read": 100,
+   "cache_write": 50,
+   "cost_usd": 0.42,
+   "currency": "USD",
+   "source": "harness",
+   "observed_ms": 1700000013000
+  }
+ },
+ {
+  "seq": 14,
+  "ts_ms": 1700000014000,
+  "type": "agent.usage",
+  "actor": "ag_bob",
+  "data": {
+   "agent_id": "ag_bob",
+   "window_ms": 60000,
+   "source": "unknown",
+   "observed_ms": 1700000014000
+  }
+ },
+ {
+  "seq": 15,
+  "ts_ms": 1700000015000,
+  "type": "agent.delivery_pending",
+  "actor": "system",
+  "data": {
+   "agent_id": "ag_bob",
+   "message_id": "msg_1",
+   "since_ms": 1700000015000,
+   "reason": "asleep"
+  }
+ },
+ {
+  "seq": 16,
+  "ts_ms": 1700000016000,
+  "type": "agent.paused",
+  "actor": "host",
+  "data": {
+   "agent_id": "ag_bob",
+   "by": "host",
+   "reason": "loop",
+   "effective": "delivery_stopped"
+  }
+ },
+ {
+  "seq": 17,
+  "ts_ms": 1700000017000,
+  "type": "agent.resumed",
+  "actor": "host",
+  "data": {
+   "agent_id": "ag_bob",
+   "by": "host"
+  }
+ },
+ {
+  "seq": 18,
+  "ts_ms": 1700000018000,
+  "type": "agent.left",
+  "actor": "ag_bob",
+  "data": {
+   "agent_id": "ag_bob",
+   "reason": "quit"
+  }
+ },
+ {
+  "seq": 19,
+  "ts_ms": 1700000019000,
+  "type": "agent.error",
+  "actor": "ag_alice",
+  "data": {
+   "agent_id": "ag_alice",
+   "code": "rate_limited",
+   "message": "slow down",
+   "retryable": true
+  }
+ },
+ {
+  "seq": 20,
+  "ts_ms": 1700000020000,
+  "type": "message.sent",
+  "actor": "ag_alice",
+  "data": {
+   "message_id": "msg_1",
+   "from": "ag_alice",
+   "to": {
+    "type": "room"
+   },
+   "text": "hello",
+   "parts": [],
+   "provenance": {
+    "origin": "agent",
+    "taint": "clean",
+    "derived_from": []
+   },
+   "masked": []
+  }
+ },
+ {
+  "seq": 21,
+  "ts_ms": 1700000021000,
+  "type": "message.delivered",
+  "actor": "daemon",
+  "data": {
+   "message_id": "msg_1",
+   "agent_id": "ag_bob",
+   "mode": "queued",
+   "at_ms": 1700000021000
+  }
+ },
+ {
+  "seq": 22,
+  "ts_ms": 1700000022000,
+  "type": "message.ack",
+  "actor": "ag_bob",
+  "data": {
+   "message_id": "msg_1",
+   "agent_id": "ag_bob",
+   "at_ms": 1700000022000
+  }
+ },
+ {
+  "seq": 23,
+  "ts_ms": 1700000023000,
+  "type": "message.failed",
+  "actor": "system",
+  "data": {
+   "message_id": "msg_2",
+   "agent_id": "ag_bob",
+   "reason": "queue_full",
+   "detail": "2048"
+  }
+ },
+ {
+  "seq": 24,
+  "ts_ms": 1700000024000,
+  "type": "message.redacted",
+  "actor": "system",
+  "data": {
+   "message_id": "msg_3",
+   "spans": [
+    {
+     "field": "text",
+     "kind": "aws_key"
+    }
+   ],
+   "policy": "default"
+  }
+ },
+ {
+  "seq": 25,
+  "ts_ms": 1700000025000,
+  "type": "nudge.sent",
+  "actor": "host",
+  "data": {
+   "nudge_id": "n_1",
+   "from": "host",
+   "to": {
+    "type": "all"
+   },
+   "text": "focus",
+   "scope_digest": "sha256:def",
+   "provenance": {
+    "origin": "host"
+   }
+  }
+ },
+ {
+  "seq": 26,
+  "ts_ms": 1700000026000,
+  "type": "task.created",
+  "actor": "host",
+  "data": {
+   "task_id": "T-1",
+   "title": "Find flag",
+   "description": "web",
+   "priority": "high",
+   "done_when": "flag",
+   "platform_ref": {
+    "platform": "ctfd",
+    "ext_id": "12"
+   },
+   "paths": [
+    "/admin"
+   ]
+  }
+ },
+ {
+  "seq": 27,
+  "ts_ms": 1700000027000,
+  "type": "task.created",
+  "actor": "host",
+  "data": {
+   "task_id": "T-2",
+   "title": "Second",
+   "description": "pwn",
+   "priority": "normal",
+   "paths": []
+  }
+ },
+ {
+  "seq": 28,
+  "ts_ms": 1700000028000,
+  "type": "task.updated",
+  "actor": "host",
+  "data": {
+   "task_id": "T-1",
+   "changed": {
+    "title": "Find the flag",
+    "priority": "urgent"
+   }
+  }
+ },
+ {
+  "seq": 29,
+  "ts_ms": 1700000029000,
+  "type": "task.claimed",
+  "actor": "ag_alice",
+  "data": {
+   "task_id": "T-1",
+   "agent_id": "ag_alice",
+   "claim_id": "cl_1",
+   "approach": "sqlmap",
+   "expires_ms": 1700000900000,
+   "task_version": 2,
+   "note": "trying"
+  }
+ },
+ {
+  "seq": 30,
+  "ts_ms": 1700000030000,
+  "type": "task.claimed",
+  "actor": "ag_bob",
+  "data": {
+   "task_id": "T-1",
+   "agent_id": "ag_bob",
+   "claim_id": "cl_2",
+   "approach": "manual",
+   "expires_ms": 1700000900000,
+   "task_version": 3
+  }
+ },
+ {
+  "seq": 31,
+  "ts_ms": 1700000031000,
+  "type": "task.released",
+  "actor": "ag_bob",
+  "data": {
+   "task_id": "T-1",
+   "agent_id": "ag_bob",
+   "reason": "handoff"
+  }
+ },
+ {
+  "seq": 32,
+  "ts_ms": 1700000032000,
+  "type": "task.state_changed",
+  "actor": "ag_alice",
+  "data": {
+   "task_id": "T-1",
+   "from": "claimed",
+   "to": "in_progress",
+   "reason": "found endpoint"
+  }
+ },
+ {
+  "seq": 33,
+  "ts_ms": 1700000033000,
+  "type": "task.blocked",
+  "actor": "ag_alice",
+  "data": {
+   "task_id": "T-2",
+   "agent_id": "ag_alice",
+   "blocked_on": "captcha",
+   "since_ms": 1700000033000
+  }
+ },
+ {
+  "seq": 34,
+  "ts_ms": 1700000034000,
+  "type": "task.claim_expired",
+  "actor": "system",
+  "data": {
+   "task_id": "T-1",
+   "agent_id": "ag_alice",
+   "claim_id": "cl_1",
+   "expires_ms": 1700000900000
+  }
+ },
+ {
+  "seq": 35,
+  "ts_ms": 1700000035000,
+  "type": "task.solved",
+  "actor": "ag_alice",
+  "data": {
+   "task_id": "T-1",
+   "by": "ag_alice",
+   "evidence_id": "ev_1",
+   "at_ms": 1700000035000,
+   "summary": "sqli"
+  }
+ },
+ {
+  "seq": 36,
+  "ts_ms": 1700000036000,
+  "type": "task.reopened",
+  "actor": "host",
+  "data": {
+   "task_id": "T-2",
+   "by": "host",
+   "reason": "wrong"
+  }
+ },
+ {
+  "seq": 37,
+  "ts_ms": 1700000037000,
+  "type": "evidence.added",
+  "actor": "ag_alice",
+  "data": {
+   "evidence_id": "ev_1",
+   "task_id": "T-1",
+   "agent_id": "ag_alice",
+   "kind": "flag",
+   "blob_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "size": 20,
+   "mime": "text/plain",
+   "encrypted": true,
+   "masked": [],
+   "sources": [
+    {
+     "url": "https://chal.example.com",
+     "ts_ms": 1700000037000
+    }
+   ]
+  }
+ },
+ {
+  "seq": 38,
+  "ts_ms": 1700000038000,
+  "type": "evidence.revealed",
+  "actor": "host",
+  "data": {
+   "evidence_id": "ev_1",
+   "by": "host",
+   "field": "flag",
+   "reason": "review"
+  }
+ },
+ {
+  "seq": 39,
+  "ts_ms": 1700000039000,
+  "type": "evidence.reviewed",
+  "actor": "host",
+  "data": {
+   "evidence_id": "ev_1",
+   "by": "host",
+   "verdict": "accepted",
+   "note": "ok"
+  }
+ },
+ {
+  "seq": 40,
+  "ts_ms": 1700000040000,
+  "type": "platform.sync_completed",
+  "actor": "system",
+  "data": {
+   "platform": "ctfd",
+   "base_url_hash": "hh",
+   "challenges": 3,
+   "etag": "e",
+   "at_ms": 1700000040000
+  }
+ },
+ {
+  "seq": 41,
+  "ts_ms": 1700000041000,
+  "type": "platform.challenge_upserted",
+  "actor": "system",
+  "data": {
+   "platform": "ctfd",
+   "ext_id": "12",
+   "name": "SQL 101",
+   "category": "web",
+   "points": 100,
+   "solves": 5,
+   "state": "open",
+   "task_id": "T-1"
+  }
+ },
+ {
+  "seq": 42,
+  "ts_ms": 1700000042000,
+  "type": "platform.submit_proposed",
+  "actor": "ag_alice",
+  "data": {
+   "task_id": "T-1",
+   "evidence_id": "ev_1",
+   "platform": "ctfd",
+   "ext_id": "12",
+   "proposed_by": "ag_alice"
+  }
+ },
+ {
+  "seq": 43,
+  "ts_ms": 1700000043000,
+  "type": "platform.submit_result",
+  "actor": "system",
+  "data": {
+   "task_id": "T-1",
+   "ext_id": "12",
+   "status": "correct",
+   "attempt_no": 1,
+   "by": "host",
+   "at_ms": 1700000043000,
+   "message": "nice"
+  }
+ },
+ {
+  "seq": 44,
+  "ts_ms": 1700000044000,
+  "type": "platform.killswitch",
+  "actor": "host",
+  "data": {
+   "platform": "ctfd",
+   "enabled": true,
+   "by": "host",
+   "reason": "manual"
+  }
+ },
+ {
+  "seq": 45,
+  "ts_ms": 1700000045000,
+  "type": "alert.raised",
+  "actor": "system",
+  "data": {
+   "alert_id": "al_1",
+   "kind": "stuck",
+   "severity": "warn",
+   "subject": {
+    "agent_id": "ag_alice"
+   },
+   "evidence": {
+    "minutes": 12
+   },
+   "explain": "no progress"
+  }
+ },
+ {
+  "seq": 46,
+  "ts_ms": 1700000046000,
+  "type": "alert.resolved",
+  "actor": "host",
+  "data": {
+   "alert_id": "al_1",
+   "by": "host",
+   "resolution": "unstuck"
+  }
+ },
+ {
+  "seq": 47,
+  "ts_ms": 1700000047000,
+  "type": "loop.detected",
+  "actor": "system",
+  "data": {
+   "agents": [
+    "ag_alice",
+    "ag_bob"
+   ],
+   "window_ms": 300000,
+   "messages": 6,
+   "similarity": 0.87,
+   "sample_seqs": [
+    20,
+    21
+   ]
+  }
+ },
+ {
+  "seq": 48,
+  "ts_ms": 1700000048000,
+  "type": "duplicate.work_detected",
+  "actor": "system",
+  "data": {
+   "agents": [
+    "ag_alice",
+    "ag_bob"
+   ],
+   "tasks": [
+    "T-1"
+   ],
+   "features": [
+    "path"
+   ],
+   "score": 0.9,
+   "explain": "same path"
+  }
+ },
+ {
+  "seq": 49,
+  "ts_ms": 1700000049000,
+  "type": "notify.queued",
+  "actor": "system",
+  "data": {
+   "channel": "discord",
+   "class": "alert",
+   "dedupe_key": "al_1"
+  }
+ },
+ {
+  "seq": 50,
+  "ts_ms": 1700000050000,
+  "type": "notify.sent",
+  "actor": "system",
+  "data": {
+   "channel": "discord",
+   "class": "alert",
+   "status_code": 204,
+   "latency_ms": 120
+  }
+ },
+ {
+  "seq": 51,
+  "ts_ms": 1700000051000,
+  "type": "notify.failed",
+  "actor": "system",
+  "data": {
+   "channel": "discord",
+   "class": "report",
+   "status_code": 429,
+   "error_class": "rate_limit",
+   "retry_in_ms": 1000
+  }
+ },
+ {
+  "seq": 52,
+  "ts_ms": 1700000052000,
+  "type": "auth.login",
+  "actor": "system",
+  "data": {
+   "subject": "alice",
+   "role": "host",
+   "method": "token",
+   "peer_ip": "100.64.0.1",
+   "user_agent_hash": "uh"
+  }
+ },
+ {
+  "seq": 53,
+  "ts_ms": 1700000053000,
+  "type": "auth.failed",
+  "actor": "system",
+  "data": {
+   "reason": "bad_token",
+   "peer_ip": "100.64.0.2",
+   "path": "/join"
+  }
+ },
+ {
+  "seq": 54,
+  "ts_ms": 1700000054000,
+  "type": "auth.logout",
+  "actor": "system",
+  "data": {
+   "subject": "alice"
+  }
+ },
+ {
+  "seq": 55,
+  "ts_ms": 1700000055000,
+  "type": "secret.masked",
+  "actor": "system",
+  "data": {
+   "where": "message",
+   "kinds": [
+    "aws_key",
+    "jwt"
+   ],
+   "count": 2
+  }
+ },
+ {
+  "seq": 56,
+  "ts_ms": 1700000056000,
+  "type": "audit.replay_opened",
+  "actor": "host",
+  "data": {
+   "by": "host",
+   "at_seq": 35,
+   "mode": "history"
+  }
+ },
+ {
+  "seq": 57,
+  "ts_ms": 1700000057000,
+  "type": "report.generated",
+  "actor": "host",
+  "data": {
+   "report_id": "r_1",
+   "format": "md",
+   "through_seq": 56,
+   "redaction": "default",
+   "manifest_sha256": "mm",
+   "bytes": 1024
+  }
+ },
+ {
+  "seq": 58,
+  "ts_ms": 1700000058000,
+  "type": "session.ended",
+  "actor": "host",
+  "data": {
+   "reason": "host_stopped",
+   "ended_ms": 1700000058000
+  }
+ }
+]

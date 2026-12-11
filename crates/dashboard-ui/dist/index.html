@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>warroom</title>
+<link rel="stylesheet" href="/assets/styles.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <aside id="sidebar">
+    <div class="side-head">
+      <span class="wordmark">warroom</span>
+      <button id="sidebar-toggle" aria-expanded="true" aria-label="Toggle sidebar">«</button>
+    </div>
+    <nav class="side-nav" aria-label="Views">
+      <button type="button" data-route="board" class="on"><span class="nav-initial" aria-hidden="true">B</span><span class="nav-label">Board</span></button>
+      <button type="button" data-route="feed"><span class="nav-initial" aria-hidden="true">F</span><span class="nav-label">Feed</span></button>
+      <button type="button" data-route="roster"><span class="nav-initial" aria-hidden="true">R</span><span class="nav-label">Roster</span></button>
+      <button type="button" data-route="alerts"><span class="nav-initial" aria-hidden="true">A</span><span class="nav-label">Alerts</span><span class="nav-badge" id="badge-alerts" hidden></span></button>
+      <button type="button" data-route="evidence"><span class="nav-initial" aria-hidden="true">E</span><span class="nav-label">Evidence</span></button>
+      <button type="button" data-route="proposals"><span class="nav-initial" aria-hidden="true">P</span><span class="nav-label">Proposals</span></button>
+      <button type="button" data-route="nudge"><span class="nav-initial" aria-hidden="true">N</span><span class="nav-label">Nudge</span></button>
+      <button type="button" data-route="replay"><span class="nav-initial" aria-hidden="true">Rp</span><span class="nav-label">Replay</span></button>
+      <button type="button" data-route="settings"><span class="nav-initial" aria-hidden="true">S</span><span class="nav-label">Settings</span></button>
+    </nav>
+    <div class="side-agents">
+      <div class="side-label">Operators</div>
+      <div id="side-agents"></div>
+    </div>
+    <div class="side-foot">
+      <span id="session-name" class="session-name subtle">not connected</span>
+      <span class="chip"><span class="chip-dot"></span><span id="protocol">protocol ?</span></span>
+      <span class="chip" id="seq-chip">seq 0</span>
+    </div>
+  </aside>
+
+  <main id="main" class="page" tabindex="-1">
+    <section id="view-landing" class="panel landing" hidden>
+      <h1>What should the room work on?</h1>
+      <p class="muted">Paste the dashboard link the host printed, or a token.</p>
+      <form id="token-form" class="row">
+        <label for="token">Token or link</label>
+        <input id="token" name="token" autocomplete="off" spellcheck="false" placeholder="warroom://100.x.y.z:7777?token=…">
+        <button class="btn btn-primary" type="submit">Connect</button>
+      </form>
+      <p id="landing-error" class="error" role="alert"></p>
+    </section>
+
+    <section id="view-board" class="panel">
+      <div class="ribbon" id="board-ribbon" aria-label="Board summary"></div>
+      <div class="board" id="board"></div>
+    </section>
+
+    <section id="view-feed" class="panel split" hidden>
+      <div class="feed" id="feed" aria-live="polite"></div>
+      <aside class="inspector" id="inspector" aria-label="Inspector">
+        <p class="muted">Select an event to inspect it.</p>
+      </aside>
+    </section>
+
+    <section id="view-roster" class="panel" hidden>
+      <div id="roster" class="roster"></div>
+    </section>
+
+    <section id="view-alerts" class="panel" hidden>
+      <div id="alerts"></div>
+    </section>
+
+    <section id="view-evidence" class="panel" hidden>
+      <div id="evidence"></div>
+    </section>
+
+    <section id="view-proposals" class="panel" hidden>
+      <div id="proposals"></div>
+    </section>
+
+    <section id="view-nudge" class="panel" hidden>
+      <h2>Nudge</h2>
+      <p class="muted">Host only. The scope line is inserted automatically.</p>
+      <form id="nudge-form" class="row">
+        <label for="nudge-text">Message</label>
+        <input id="nudge-text" name="text" autocomplete="off">
+        <button class="btn btn-primary" type="submit">Send nudge</button>
+      </form>
+      <p id="nudge-status" class="muted" role="status"></p>
+    </section>
+
+    <section id="view-replay" class="panel" hidden>
+      <h2>Replay</h2>
+      <p class="muted">Read-only view of an earlier seq. The API rejects writes in history mode.</p>
+      <div class="row">
+        <label for="replay-seq">Through seq</label>
+        <input id="replay-seq" type="number" min="1" value="1">
+        <button class="btn" id="replay-load" type="button">Load</button>
+      </div>
+      <div id="replay-view" class="board"></div>
+    </section>
+
+    <section id="view-settings" class="panel" hidden>
+      <h2>Settings</h2>
+      <dl class="meta">
+        <dt>Hub</dt><dd id="set-hub" class="mono">—</dd>
+        <dt>Agent</dt><dd id="set-agent" class="mono">—</dd>
+        <dt>Protocol</dt><dd id="set-protocol" class="mono">—</dd>
+        <dt>Theme</dt><dd><select id="theme-picker" aria-label="Dashboard theme">
+          <option value="factory">Factory — #EE6018</option>
+          <option value="fern">Fern — #74A57F</option>
+          <option value="glacier">Glacier — #B9D6F2</option>
+          <option value="ember">Ember — #F24333</option>
+          <option value="slate">Slate — #4A4E69</option>
+          <option value="rose">Rosé — #DB7F8E</option>
+          <option value="abyss">Abyss — #004643</option>
+          <option value="matcha">Matcha — #88D498</option>
+        </select></dd>
+      </dl>
+      <button class="btn" id="disconnect" type="button">Disconnect this browser</button>
+    </section>
+  </main>
+
+  <button id="operators-toggle" class="op-pulltab" type="button" aria-expanded="false" aria-controls="operator-panel" aria-label="Chat panel — drag or press to toggle"><span class="op-pulltab-grip" aria-hidden="true"></span><span class="op-pulltab-label">Chat</span><span id="operators-unread" class="op-unread" hidden></span></button>
+  <aside id="operator-panel" class="operator-panel" hidden>
+    <div class="op-head"><span class="op-title">Chat</span><span id="op-count" class="subtle"></span>
+      <button id="operator-collapse" type="button" aria-label="Collapse chat panel">»</button></div>
+    <div id="operator-messages" class="op-messages" role="log" aria-live="polite"></div>
+    <form id="operator-form" class="op-composer">
+      <label class="skip" for="operator-text">Message operators</label>
+      <input id="operator-text" name="text" autocomplete="off" placeholder="Message operators">
+      <button id="operator-send" type="submit" aria-label="Send">↑</button>
+    </form>
+    <p id="operator-status" class="muted" role="status"></p>
+  </aside>
+  <footer class="statusbar">
+    <span class="status"><span id="conn-dot" class="dot"></span><span id="conn-text">offline</span></span>
+    <span class="subtle" id="status-agents">0 agents</span>
+    <span class="subtle" id="status-spend">usage 0/0</span>
+    <span class="spacer"></span>
+    <span class="subtle mono" id="status-seq">seq 0</span>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,71 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest        # x86_64 linux
+          - os: ubuntu-24.04-arm     # aarch64 linux
+          - os: windows-latest       # x86_64 windows
+          - os: macos-latest        # aarch64 darwin
+          - os: macos-13            # x86_64 darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: build
+        run: cargo build --release --locked
+      - name: test
+        run: cargo test --locked
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: warroom-${{ matrix.os }}
+          path: |
+            target/release/warroom
+            target/release/warroom.exe
+          if-no-files-found: warn
+
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: fmt
+        run: cargo fmt --check
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: deny
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+      - name: audit
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+      - name: no unsafe blocks
+        run: |
+          if rg -n 'unsafe\s*\{' crates/*/src; then
+            echo "unsafe code is forbidden" >&2
+            exit 1
+          fi
+      - name: hub does not link the adapters or a wasm dashboard
+        run: |
+          if cargo tree -p warroom-hub | grep -E 'warroom-adapters|leptos|wasm-bindgen'; then
+            echo "warroom-hub must not depend on adapters or the wasm UI" >&2
+            exit 1
+          fi

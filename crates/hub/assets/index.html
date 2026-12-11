@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>warroom</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="hdr">
+  <span class="brand">warroom</span>
+  <span class="session" id="session">session</span>
+  <span class="scope" id="scope">scope</span>
+  <span class="spacer"></span>
+  <span class="conn" id="conn">connecting</span>
+</header>
+<main class="app">
+  <aside class="roster" aria-label="Agents">
+    <h2>Agents <span class="count" id="agent-count">0</span></h2>
+    <ul id="agents"></ul>
+  </aside>
+  <section class="feed-wrap" aria-label="Activity">
+    <h2>Activity</h2>
+    <ol class="feed" id="feed"></ol>
+    <p class="notice" id="notice"></p>
+  </section>
+</main>
+<footer class="status" id="status">events 0</footer>
+<script src="/app.js"></script>
+</body>
+</html>

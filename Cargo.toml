@@ -1,0 +1,79 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# crates/dashboard-ui holds the dashboard's static assets (HTML/CSS/JS), not a Rust
+# package: the design's Leptos/wasm variant could not be built in this environment
+# (leptos is not available offline), so the UI ships as vanilla assets embedded by
+# crates/dashboard. See docs/DECISIONS.md.
+exclude = ["crates/dashboard-ui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[workspace.dependencies]
+warroom-core = { path = "crates/core" }
+warroom-store = { path = "crates/store" }
+warroom-hub = { path = "crates/hub" }
+warroom-daemon = { path = "crates/daemon" }
+warroom-mcp = { path = "crates/mcp" }
+warroom-adapters = { path = "crates/adapters" }
+warroom-dashboard = { path = "crates/dashboard" }
+
+# --- web / runtime -------------------------------------------------------
+axum            = { version = "=0.8.9", default-features = false, features = ["http1","json","query","tokio"] }
+tokio           = { version = "=1.54.1", features = ["rt-multi-thread","macros","net","signal","sync","time","fs","io-util","process"] }
+tokio-util      = { version = "=0.7.20", features = ["io"] }
+tokio-stream    = { version = "=0.1.19", features = ["sync"] }
+futures-util    = "=0.3.34"
+tower           = "=0.5.3"
+tower-http      = { version = "=0.7.1", features = ["trace","timeout","request-id","compression-gzip"] }
+# --- storage -------------------------------------------------------------
+rusqlite        = { version = "=0.43.0", features = ["bundled"] }
+rusqlite_migration = "=2.9.0"
+# --- data ----------------------------------------------------------------
+serde           = { version = "=1.0.229", features = ["derive"] }
+serde_json      = "=1.0.154"
+time            = { version = "=0.3.55", features = ["formatting","parsing","serde","macros"] }
+uuid            = { version = "=1.29.3", features = ["v4","v7","serde"] }
+# --- cli -----------------------------------------------------------------
+clap            = { version = "=4.6.10", features = ["derive","env"] }
+clap_complete   = "=4.6.12"
+# --- tls -----------------------------------------------------------------
+rustls          = { version = "=0.23.48", default-features = false, features = ["ring","std","tls12","logging"] }
+tokio-rustls    = { version = "=0.26.6", default-features = false, features = ["ring","tls12","logging"] }
+rustls-pemfile  = "=2.2.0"
+# --- assets / rendering --------------------------------------------------
+rust-embed      = "=8.14.0"
+mime_guess      = "=2.0.5"
+askama          = "=0.16.1"
+# --- observability -------------------------------------------------------
+tracing         = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter","json"] }
+thiserror       = "=2.0.21"
+anyhow          = "=1.0.105"
+# --- crypto / ids --------------------------------------------------------
+sha2            = "=0.11.3"
+subtle          = "=2.6.1"
+base64          = "=0.23.1"
+rand            = "=0.10.4"
+ring            = "=0.17.14"
+# --- system --------------------------------------------------------------
+interprocess    = "=2.4.11"
+# --- protocol surfaces ---------------------------------------------------
+rmcp            = { version = "=3.12.1", default-features = false, features = ["server","transport-io"] }
+ratatui         = "=0.30.2"       # feature-gated in warroom-cli ("tui")
+
+[workspace.dependencies.reqwest]   # daemon's SSE client + CTFd/Discord egress (hub only)
+version = "=0.12.28"
+default-features = false
+features = ["rustls-tls","json","stream","blocking"]

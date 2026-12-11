@@ -1,0 +1,38 @@
+[[bin]]
+name = "warroom"
+path = "src/main.rs"
+
+[features]
+default = []
+tui = ["dep:ratatui"]
+
+[package]
+name = "warroom-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+warroom-core = { workspace = true }
+warroom-store = { workspace = true }
+warroom-hub = { workspace = true }
+warroom-daemon = { workspace = true }
+warroom-mcp = { workspace = true }
+warroom-adapters = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+clap = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+rand = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+ratatui = { workspace = true, optional = true }
+interprocess = "2.4.11"
+
+[lints]
+workspace = true
