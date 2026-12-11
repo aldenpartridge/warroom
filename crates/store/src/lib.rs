@@ -9,7 +9,7 @@
 pub mod migrations;
 
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
 };
@@ -539,7 +539,7 @@ fn restrict_dir(_path: &Path) -> Result<()> {
 
 #[cfg(unix)]
 fn restrict_file(path: &Path) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
+    use std::{fs::File, os::unix::fs::PermissionsExt};
     File::open(path)?.set_permissions(fs::Permissions::from_mode(0o600))?;
     Ok(())
 }

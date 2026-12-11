@@ -21,13 +21,13 @@ unsafe_code = "forbid"
 all = "warn"
 
 [workspace.dependencies]
-warroom-core = { path = "crates/core" }
-warroom-store = { path = "crates/store" }
-warroom-hub = { path = "crates/hub" }
-warroom-daemon = { path = "crates/daemon" }
-warroom-mcp = { path = "crates/mcp" }
-warroom-adapters = { path = "crates/adapters" }
-warroom-dashboard = { path = "crates/dashboard" }
+warroom-core = { version = "0.1.0", path = "crates/core" }
+warroom-store = { version = "0.1.0", path = "crates/store" }
+warroom-hub = { version = "0.1.0", path = "crates/hub" }
+warroom-daemon = { version = "0.1.0", path = "crates/daemon" }
+warroom-mcp = { version = "0.1.0", path = "crates/mcp" }
+warroom-adapters = { version = "0.1.0", path = "crates/adapters" }
+warroom-dashboard = { version = "0.1.0", path = "crates/dashboard" }
 
 # --- web / runtime -------------------------------------------------------
 axum            = { version = "=0.8.9", default-features = false, features = ["http1","json","query","tokio"] }
@@ -41,8 +41,8 @@ tower-http      = { version = "=0.7.1", features = ["trace","timeout","request-i
 rusqlite        = { version = "=0.43.0", features = ["bundled"] }
 rusqlite_migration = "=2.9.0"
 # --- data ----------------------------------------------------------------
-serde           = { version = "=1.0.229", features = ["derive"] }
-serde_json      = "=1.0.154"
+serde           = { version = "=1.0.230", features = ["derive"] }
+serde_json      = "=1.0.157"
 time            = { version = "=0.3.55", features = ["formatting","parsing","serde","macros"] }
 uuid            = { version = "=1.29.3", features = ["v4","v7","serde"] }
 # --- cli -----------------------------------------------------------------
