@@ -754,7 +754,7 @@ async fn evidence_rejects_unknown_kinds_and_bad_images() {
 #[tokio::test]
 async fn operator_token_chats_room_only() {
     let h = start(8, 0).await;
-    let (agent_token, _agent_id) = h.join().await;
+    let (agent_token, agent_id) = h.join().await;
 
     // Host mints a named operator token.
     let res = h
@@ -853,6 +853,22 @@ async fn operator_token_chats_room_only() {
     let mut wrong = message("wrong room");
     wrong["thread"] = json!("room");
     assert_eq!(h.post(wrong, &operator_token).await.status(), 400);
+
+    // Operator may DM one agent directly (no operators thread needed).
+    let mut dm = message("status?");
+    dm["to"] = json!({"type": "agent", "id": agent_id.as_str()});
+    assert_eq!(h.post(dm, &operator_token).await.status(), 202);
+
+    // Snapshot identifies the caller for the dashboard.
+    let snap: Value = h
+        .get("/api/snapshot", &operator_token)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(snap["me"]["kind"], "operator");
+    assert_eq!(snap["me"]["id"], operator_id.as_str());
+    assert_eq!(snap["me"]["name"], "alice-op");
 
     // Operator can read the board.
     assert_eq!(h.get("/api/board", &operator_token).await.status(), 200);

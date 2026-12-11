@@ -318,6 +318,10 @@ mod ui_tests {
             "collapsible step heads shipped"
         );
         assert!(css.contains("#view-roster"), "borderless roster shipped");
+        assert!(js.contains("renderChat"), "direct chat view shipped");
+        assert!(js.contains("sendChat"), "glass composer shipped");
+        assert!(css.contains("#view-chat"), "chat view styles shipped");
+        assert!(css.contains("backdrop-filter"), "glass blur shipped");
     }
 
     #[test]

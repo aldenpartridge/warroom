@@ -264,9 +264,18 @@ pub async fn snapshot(
     Query(q): Query<SnapshotQuery>,
 ) -> Response {
     let through = q.through.unwrap_or_else(|| hub.seq.load(Ordering::SeqCst));
+    let me = match &role {
+        Role::Host => serde_json::json!({"kind": "host", "id": "host"}),
+        Role::Agent { agent_id } => serde_json::json!({"kind": "agent", "id": agent_id}),
+        Role::Operator { id } => {
+            serde_json::json!({"kind": "operator", "id": id, "name": hub.auth.operator_name(id)})
+        }
+        _ => serde_json::json!({"kind": "observer"}),
+    };
     if through >= hub.seq.load(Ordering::SeqCst) {
         let p = hub.projections.lock().unwrap().clone();
-        return Json(serde_json::json!({"through_seq": through, "state": p})).into_response();
+        return Json(serde_json::json!({"through_seq": through, "state": p, "me": me}))
+            .into_response();
     }
     // Opening history is audited before the data is returned.
     let by = match role {
@@ -291,7 +300,7 @@ pub async fn snapshot(
         Ok(events) => {
             let cores: Vec<_> = events.iter().map(|e| e.core.clone()).collect();
             let p = warroom_core::Projections::from_log(cores.iter());
-            Json(serde_json::json!({"through_seq": through, "state": p, "history": true}))
+            Json(serde_json::json!({"through_seq": through, "state": p, "history": true, "me": me}))
                 .into_response()
         }
         Err(_) => error(
@@ -1185,17 +1194,17 @@ pub async fn command(
                 "operator tokens may only send chat messages",
             );
         }
-        if cmd.kind == "message.send"
-            && (matches!(
-                cmd.to,
-                Some(warroom_core::Target::Task { .. }) | Some(warroom_core::Target::Agent { .. })
-            ) || cmd.thread.as_deref() != Some("operators"))
-        {
-            return error(
-                StatusCode::BAD_REQUEST,
-                Code::Invalid,
-                "operator chat must use thread \"operators\"",
-            );
+        if cmd.kind == "message.send" {
+            let dm_agent = matches!(cmd.to, Some(warroom_core::Target::Agent { .. }));
+            let room_ok = cmd.thread.as_deref() == Some("operators");
+            if matches!(cmd.to, Some(warroom_core::Target::Task { .. })) || (!dm_agent && !room_ok)
+            {
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    Code::Invalid,
+                    "operator chat must use thread \"operators\" or DM one agent",
+                );
+            }
         }
     }
     // Claims check projections, then append+publish happens below. Hold the

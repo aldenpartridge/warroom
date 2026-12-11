@@ -83,7 +83,7 @@ function tokenFromInput(raw) {
 
 // ── views ────────────────────────────────────────────────────────────────────
 
-const ROUTES = ["board", "feed", "roster", "alerts", "evidence", "proposals", "nudge", "replay", "settings"];
+const ROUTES = ["board", "feed", "roster", "chat", "alerts", "evidence", "proposals", "nudge", "replay", "settings"];
 
 function show(route) {
   state.route = route;
@@ -99,6 +99,7 @@ function show(route) {
     b.setAttribute("aria-current", on ? "page" : "false");
   });
   if (route === "settings") renderSettings();
+  if (route === "chat") renderChat();
 }
 
 function setConn(kind, text) {
@@ -494,6 +495,7 @@ function select(ev) {
 async function loadSnapshot(through) {
   const path = through ? "/api/snapshot?through=" + encodeURIComponent(through) : "/api/snapshot";
   state.snapshot = await api(path);
+  if (state.snapshot.me) state.me = state.snapshot.me;
   if (through) operatorBaselineSeq = Math.max(operatorBaselineSeq, Number(through) || 0);
   if (!through) {
     renderRibbon();
@@ -588,6 +590,186 @@ async function loadOperatorHistory() {
   }
 }
 
+// ── direct chat with one agent ─────────────────────────────────────────────
+let chatAgent = null;
+const chatMessages = {};
+const chatLoaded = new Set();
+let chatLoading = null;
+
+function myId() {
+  return state.me && state.me.id ? state.me.id : null;
+}
+
+function chatPeerId(ev) {
+  if (!ev || !ev.data || !ev.data.to || ev.data.to.type !== "agent") return null;
+  const me = myId();
+  if (ev.data.from === me) return ev.data.to.id;
+  if (me && ev.data.to.id === me) return ev.data.from;
+  return null;
+}
+
+function chatBubble(ev) {
+  const mine = ev.data.from === myId();
+  const b = el("div", "chat-bubble " + (mine ? "me" : "them"));
+  b.dataset.seq = String(ev.seq);
+  b.append(el("p", null, ev.data.text || ""));
+  b.append(el("span", "subtle mono", "#" + ev.seq + " · " + new Date(ev.ts_ms).toLocaleTimeString()));
+  return b;
+}
+
+function appendChatMessage(ev) {
+  const peer = chatPeerId(ev);
+  if (!peer) return;
+  const list = (chatMessages[peer] = chatMessages[peer] || []);
+  if (list.some((m) => m.seq === ev.seq)) return;
+  list.push(ev);
+  if (peer !== chatAgent || state.route !== "chat") return;
+  const log = $("chat-log");
+  if (!log) return;
+  log.appendChild(chatBubble(ev));
+  $("chat-hero").hidden = true;
+  log.scrollTop = log.scrollHeight;
+}
+
+async function loadChatHistory(agentId) {
+  const through = state.snapshot ? state.snapshot.through_seq : 0;
+  let cursor = 0;
+  for (let page = 0; page < 10; page++) {
+    const body = await api("/api/events/range?after=" + cursor + "&through=" + through + "&limit=1000");
+    const events = (body && body.events) || [];
+    for (const ev of events) {
+      if (ev.type === "message.sent" && chatPeerId(ev) === agentId) {
+        const list = (chatMessages[agentId] = chatMessages[agentId] || []);
+        if (!list.some((m) => m.seq === ev.seq)) list.push(ev);
+      }
+    }
+    if (events.length < 1000) break;
+    cursor = events[events.length - 1].seq;
+  }
+  chatLoaded.add(agentId);
+}
+
+function renderChat() {
+  const wrap = $("chat-agents");
+  const log = $("chat-log");
+  if (!wrap || !log || !state.snapshot) return;
+  const agents = state.snapshot.state.roster.agents || {};
+  const ids = Object.keys(agents).sort((a, b) => String(agents[a].name || a).localeCompare(String(agents[b].name || b)));
+  if (!chatAgent || !agents[chatAgent]) chatAgent = ids[0] || null;
+  wrap.replaceChildren(...ids.map((id) => {
+    const a = agents[id];
+    const pill = el("button", "chat-pill" + (id === chatAgent ? " sel" : ""), null);
+    pill.type = "button";
+    pill.setAttribute("role", "tab");
+    pill.setAttribute("aria-selected", String(id === chatAgent));
+    pill.append(statusDot(a.status), el("span", null, a.name || id));
+    pill.addEventListener("click", () => {
+      chatAgent = id;
+      renderChat();
+    });
+    return pill;
+  }));
+  const agent = chatAgent ? agents[chatAgent] : null;
+  const hour = new Date().getHours();
+  const daypart = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
+  const who = state.me && state.me.name ? ", " + state.me.name : "";
+  $("chat-greeting").textContent = daypart + who;
+  const input = $("chat-input");
+  if (!agent) {
+    $("chat-sub").textContent = "No agents are connected yet.";
+    $("chat-profile").textContent = "";
+    $("chat-harness").textContent = "";
+    input.disabled = true;
+    log.replaceChildren();
+    return;
+  }
+  input.disabled = false;
+  const agentName = agent.name || chatAgent;
+  $("chat-sub").textContent = "Direct line to " + agentName + " · " + (agent.status || "idle");
+  $("chat-profile").textContent = agent.sandbox_profile ? "🔒 " + agent.sandbox_profile : "host process";
+  $("chat-harness").textContent = agent.harness || "";
+  input.placeholder = "Message " + agentName + "…";
+  const list = chatMessages[chatAgent] || [];
+  $("chat-hero").hidden = list.length > 0;
+  log.replaceChildren(...list.map(chatBubble));
+  log.scrollTop = log.scrollHeight;
+  if (!chatLoaded.has(chatAgent) && chatLoading !== chatAgent) {
+    chatLoading = chatAgent;
+    loadChatHistory(chatAgent)
+      .catch(() => {})
+      .finally(() => {
+        chatLoading = null;
+        if (state.route === "chat") renderChat();
+      });
+  }
+}
+
+function chatComposerSync() {
+  const input = $("chat-input");
+  const has = input.value.trim().length > 0;
+  const send = $("chat-send");
+  send.disabled = !has;
+  send.classList.toggle("ready", has);
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 150) + "px";
+}
+
+async function sendChat() {
+  const input = $("chat-input");
+  const text = input.value.trim();
+  if (!text || !chatAgent) return;
+  if (state.replay) {
+    $("chat-status").textContent = "History mode is read-only.";
+    return;
+  }
+  try {
+    await api("/api/commands", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        v: 1,
+        id: "cmd_" + Math.random().toString(36).slice(2) + Date.now().toString(36),
+        kind: "message.send",
+        intent: "inform",
+        to: { type: "agent", id: chatAgent },
+        body: { text },
+        ext: {},
+      }),
+    });
+    $("chat-status").textContent = "";
+    input.value = "";
+    chatComposerSync();
+  } catch (err) {
+    $("chat-status").textContent = err.message;
+  }
+}
+
+document.querySelectorAll(".chat-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const templates = {
+      status: "Status check — what are you working on right now?",
+      blocked: "What's blocking you? Tell me anything you need.",
+      summarize: "Summarize your findings so far in a few lines.",
+    };
+    const text = templates[chip.dataset.chip];
+    if (!text) return;
+    const input = $("chat-input");
+    input.value = text;
+    chatComposerSync();
+    input.focus();
+  });
+});
+const chatInputEl = $("chat-input");
+chatInputEl.addEventListener("input", chatComposerSync);
+chatInputEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+});
+$("chat-send").addEventListener("click", sendChat);
+
+
 function setOperatorOpen(open) {
   operatorOpen = open;
   const panel = $("operator-panel");
@@ -654,6 +836,7 @@ function onEvent(ev) {
       updateOperatorBadge();
     }
   }
+  if (ev && ev.type === "message.sent" && ev.data && ev.data.to && ev.data.to.type === "agent") appendChatMessage(ev);
   renderFeedSoon();
 }
 

@@ -23,6 +23,7 @@
       <button type="button" data-route="alerts"><span class="nav-initial" aria-hidden="true">A</span><span class="nav-label">Alerts</span><span class="nav-badge" id="badge-alerts" hidden></span></button>
       <button type="button" data-route="evidence"><span class="nav-initial" aria-hidden="true">E</span><span class="nav-label">Evidence</span></button>
       <button type="button" data-route="proposals"><span class="nav-initial" aria-hidden="true">P</span><span class="nav-label">Proposals</span></button>
+      <button type="button" data-route="chat"><span class="nav-initial" aria-hidden="true">C</span><span class="nav-label">Chat</span></button>
       <button type="button" data-route="nudge"><span class="nav-initial" aria-hidden="true">N</span><span class="nav-label">Nudge</span></button>
       <button type="button" data-route="replay"><span class="nav-initial" aria-hidden="true">Rp</span><span class="nav-label">Replay</span></button>
       <button type="button" data-route="settings"><span class="nav-initial" aria-hidden="true">S</span><span class="nav-label">Settings</span></button>
@@ -76,6 +77,37 @@
 
     <section id="view-proposals" class="panel" hidden>
       <div id="proposals"></div>
+    </section>
+
+    <section id="view-chat" class="view" hidden aria-label="Direct chat with an agent">
+      <div class="chat-agents" id="chat-agents" role="tablist" aria-label="Choose an agent"></div>
+      <div class="chat-main">
+        <div class="chat-glow" aria-hidden="true"></div>
+        <div class="chat-hero" id="chat-hero">
+          <div class="chat-glyph" aria-hidden="true">◆</div>
+          <h2 id="chat-greeting">Hello</h2>
+          <p id="chat-sub" class="muted"></p>
+        </div>
+        <div class="chat-log" id="chat-log" role="log" aria-label="Conversation with selected agent"></div>
+        <div class="chat-composer-wrap">
+          <div class="chat-composer">
+            <textarea id="chat-input" rows="2" placeholder="Message the agent…" aria-label="Message to selected agent"></textarea>
+            <div class="chat-composer-bar">
+              <span class="chat-profile" id="chat-profile"></span>
+              <span class="spacer"></span>
+              <span class="muted" id="chat-harness"></span>
+              <button type="button" id="chat-send" class="chat-send" aria-label="Send message" disabled>↑</button>
+            </div>
+          </div>
+          <p class="chat-caption muted" id="chat-caption">Ask, hint, or check in — replies land here live.</p>
+          <p class="chat-caption" id="chat-status" role="status"></p>
+          <div class="chat-chips" id="chat-chips">
+            <button type="button" class="chat-chip" data-chip="status">◈ Status check</button>
+            <button type="button" class="chat-chip" data-chip="blocked">◎ What's blocking you?</button>
+            <button type="button" class="chat-chip" data-chip="summarize">▤ Summarize findings so far</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="view-nudge" class="panel" hidden>
