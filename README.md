@@ -193,6 +193,8 @@ The default profile reads `docker:mem2048m,cpu2,pids256`.
 Docker rejects a run when Docker does not answer.
 Install Docker or start Docker to clear the error.
 Use an unsandboxed session when Docker is absent.
+The mounted binary needs an image with a matching C library.
+Use a glibc image, for example `debian:bookworm-slim`, for commands that call `warroom`.
 
 On macOS with colima, colima mounts only your home directory by default.
 Keep the workspace under your home directory.

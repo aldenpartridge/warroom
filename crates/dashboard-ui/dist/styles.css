@@ -84,6 +84,7 @@ body[data-sidebar="rail"] .side-agents,body[data-sidebar="rail"] .side-foot,
 body[data-sidebar="rail"] .wordmark{display:none}
 body[data-sidebar="rail"] .side-head{justify-content:center;padding:0}
 body[data-sidebar="rail"] .side-nav button{justify-content:center;padding:0}
+@media (max-width:700px){.app{grid-template-columns:64px minmax(0,1fr) auto}.nav-label,.nav-badge,.side-agents,.side-foot,.wordmark{display:none}.side-head{justify-content:center;padding:0}.side-nav button{justify-content:center;padding:0}}
 .page{padding:10px;overflow-y:auto;overflow-x:hidden;min-height:0;min-width:0}
 .panel{max-width:none;background:var(--surface);background:color-mix(in srgb, var(--surface) 78%, transparent);border:1px solid var(--border);border-radius:10px;padding:16px}
 #token-form{max-width:680px;border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:12px}

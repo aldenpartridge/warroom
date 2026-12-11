@@ -1196,6 +1196,9 @@ pub async fn command(
             );
         }
     }
+    // Claims check projections, then append+publish happens below. Hold the
+    // claim lock across both so parallel claims cannot both pass the CAS.
+    let _claim_guard = (cmd.kind == "task.claim").then(|| hub.claim_lock.lock().unwrap());
     let mapped = match map_command(&hub, &role, &cmd) {
         Ok(m) => m,
         Err((status, code, message)) => return error(status, code, &message),

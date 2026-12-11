@@ -1303,6 +1303,48 @@ async fn claim_cas_conflict_renewal_and_expiry_sweep() {
 }
 
 #[tokio::test]
+async fn parallel_claims_same_approach_exactly_one_wins() {
+    let h = start(16, 0).await;
+    let mut agents = Vec::new();
+    for _ in 0..8 {
+        let (token, _id) = h.join().await;
+        assert_eq!(
+            h.post(envelope("context.loaded", json!({})), &token)
+                .await
+                .status(),
+            202
+        );
+        agents.push(token);
+    }
+    assert_eq!(
+        h.post(
+            envelope("task.created", json!({"task_id": "T-1", "title": "race"})),
+            HOST
+        )
+        .await
+        .status(),
+        202
+    );
+    let attempts = agents.iter().map(|token| {
+        h.post(
+            envelope("task.claim", json!({"task_id": "T-1", "approach": "race"})),
+            token,
+        )
+    });
+    let results = futures_util::future::join_all(attempts).await;
+    let wins = results.iter().filter(|r| r.status() == 202).count();
+    assert_eq!(wins, 1, "exactly one parallel claim may win, got {wins}");
+    let snap: Value = h.get("/api/snapshot", HOST).await.json().await.unwrap();
+    assert_eq!(
+        snap["state"]["board"]["tasks"]["T-1"]["claims"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[tokio::test]
 async fn join_records_sandbox_profile_in_roster() {
     let h = start(8, 0).await;
     let joined: Value = h

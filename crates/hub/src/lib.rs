@@ -176,6 +176,9 @@ pub struct Hub {
     pub policy: RwLock<serde_json::Value>,
     pub started_ms: i64,
     pub projections: Mutex<Projections>,
+    /// Serializes claim check + append + publish so concurrent claims
+    /// cannot both pass the compare-and-set checks.
+    pub claim_lock: Mutex<()>,
     pub subscribers: Mutex<HashMap<String, usize>>,
     pub agent_cancel: Mutex<HashMap<String, CancellationToken>>,
     pub command_buckets: Mutex<HashMap<String, Bucket>>,
@@ -212,6 +215,7 @@ impl Hub {
             policy: RwLock::new(cfg.policy.clone()),
             started_ms: now_ms(),
             projections: Mutex::new(projections),
+            claim_lock: Mutex::new(()),
             subscribers: Mutex::new(HashMap::new()),
             agent_cancel: Mutex::new(HashMap::new()),
             command_buckets: Mutex::new(HashMap::new()),
