@@ -18,6 +18,11 @@ let operatorHistoryLoaded = false;
 let operatorHistoryLoading = false;
 let operatorBaselineSeq = 0;
 
+let activityCache = {};
+let activityCollapsed = new Set();
+let activityLoaded = false;
+let activityTimer = null;
+
 const THEMES = ["factory", "fern", "glacier", "ember", "slate", "rose", "abyss", "matcha"];
 function applyTheme(name) {
   const theme = THEMES.includes(name) ? name : "factory";
@@ -201,9 +206,111 @@ function renderSideAgents() {
   const rows = list.map(([id, a]) => {
     const row = el("div", "side-agent");
     row.append(statusDot(a.status), el("span", "side-agent-name", a.name || id), el("span", "side-agent-harness subtle", (a.harness || "") + (a.sandbox_profile ? " · 🔒" : "")), el("span", "sr-only", a.status || ""));
+    row.addEventListener("click", () => {
+      show("roster");
+      setTimeout(() => document.getElementById("agent-card-" + id)?.scrollIntoView({ block: "nearest" }), 50);
+    });
     return row;
   });
   render(box, ...rows);
+}
+
+function actStep(ev) {
+  const d = ev.data || {};
+  const owner = [ev.actor, d.agent_id, d.by].find((x) => typeof x === "string" && x.startsWith("ag_"));
+  if (!owner) return null;
+  const task = d.task_id || "";
+  const cut = (s, n) => (s && s.length > n ? s.slice(0, n - 1) + "…" : s || "");
+  switch (ev.type) {
+    case "agent.registered": return [owner, "Joined the session", d.harness ? (d.harness.name || "") + (d.harness.version ? " " + d.harness.version : "") : ""];
+    case "agent.context_loaded": return [owner, "Loaded context", "Read scope, peers and board."];
+    case "agent.status": return [owner, String(d.status || "Updated status").replace(/^./, (c) => c.toUpperCase()), cut(d.detail || d.message || "", 90)];
+    case "agent.paused": return [owner, "Paused by the host", cut(d.reason || d.why || "", 90)];
+    case "agent.resumed": return [owner, "Resumed", ""];
+    case "agent.left": return [owner, "Left the session", ""];
+    case "task.claimed": return [owner, "Claimed " + task, d.approach ? "Approach: " + d.approach : ""];
+    case "task.released": return [owner, "Released " + task, cut(d.reason || "", 90)];
+    case "task.blocked": return [owner, "Blocked on " + task, cut(d.blocked_on || "", 90)];
+    case "task.solved": return [owner, "Solved " + task, cut(d.summary || "", 90)];
+    case "task.updated": {
+      const p = d.changed && d.changed.proposed;
+      return p ? [owner, "Proposed an answer", cut((p.confidence || "") + (p.why ? " · " + p.why : ""), 90)] : null;
+    }
+    case "evidence.added": return [owner, "Added evidence", (d.kind || "") + (task ? " · " + task : "")];
+    case "message.sent": return [owner, "Sent a message", cut(d.text || "", 90)];
+    case "message.ack": return [owner, "Acknowledged a message", ""];
+    default: return ev.type.includes("usage") ? [owner, "Reported usage", ""] : null;
+  }
+}
+
+function formatElapsed(ms) {
+  const s = Math.max(0, Math.floor((ms || 0) / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const p2 = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${p2(m)}:${p2(sec)}` : `${m}:${p2(sec)}`;
+}
+
+function ensureActivityTimer() {
+  if (activityTimer) return;
+  activityTimer = setInterval(() => {
+    document.querySelectorAll(".act-elapsed[data-since]").forEach((t) => {
+      t.textContent = formatElapsed(Date.now() - Number(t.dataset.since));
+    });
+  }, 1000);
+}
+
+function agentCard(id, a) {
+  const card = el("div", "agent-card");
+  card.id = "agent-card-" + id;
+  const steps = activityCache[id] || [];
+  const last = steps[steps.length - 1];
+  const head = el("div", "act-head");
+  const elapsed = el("span", "act-elapsed mono", a.status_since_ms ? formatElapsed(Date.now() - a.status_since_ms) : "");
+  if (a.status_since_ms) elapsed.dataset.since = String(a.status_since_ms);
+  head.append(
+    statusDot(a.status),
+    el("span", "act-title", a.name || id),
+    elapsed,
+    el("span", "subtle", a.status + (a.harness ? " · " + a.harness : "")),
+  );
+  card.append(head, el("div", "subtle mono", id));
+  const caps = el("div", "caps");
+  const c = a.caps || {};
+  for (const bit of ["can_receive_while_idle", "reports_status", "reports_usage", "supports_mcp", "supports_hooks"]) {
+    if (c[bit]) caps.append(el("span", "badge", bit.replace(/_/g, " ")));
+  }
+  if (a.context_loaded) caps.append(el("span", "badge accent", "context loaded"));
+  if (a.paused) caps.append(el("span", "badge", "paused: " + a.paused));
+  if (a.sandbox_profile) caps.append(el("span", "badge", "🔒 " + a.sandbox_profile));
+  if (caps.children.length) card.append(caps);
+  card.append(el("p", "act-sub", last ? last.desc || last.title : a.status));
+  const collapsed = activityCollapsed.has(id);
+  const toggle = el("button", "btn btn-ghost act-toggle", collapsed ? "View activity" : "Hide activity");
+  toggle.type = "button";
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  toggle.addEventListener("click", () => {
+    if (collapsed) activityCollapsed.delete(id); else activityCollapsed.add(id);
+    renderRoster();
+  });
+  card.append(toggle);
+  if (!collapsed) {
+    if (!steps.length) {
+      card.append(el("p", "act-empty", "No activity recorded yet."));
+    } else {
+      const ol = el("ol", "act-steps");
+      steps.forEach((step, i) => {
+        const current = i === steps.length - 1 && !a.left_ms;
+        const li = el("li", current ? "current" : "done");
+        const marker = el("span", "act-marker", current ? "" : "✓");
+        marker.setAttribute("aria-hidden", "true");
+        li.append(marker, el("div", "act-step-title", step.title));
+        if (step.desc) li.append(el("div", "act-step-desc", step.desc));
+        ol.append(li);
+      });
+      card.append(ol);
+    }
+  }
+  return card;
 }
 
 function renderRoster() {
@@ -213,26 +320,32 @@ function renderRoster() {
     render($("roster"), el("p", "muted", "No agents yet."));
     return;
   }
-  const rows = list.map(([id, a]) => {
-    const row = el("div", "agent");
-    const dot = statusDot(a.status);
-    const grow = el("div", "grow");
-    grow.append(el("div", "name", a.name || id), el("div", "subtle mono", id));
-    const caps = el("div", "caps");
-    const c = a.caps || {};
-    for (const bit of ["can_receive_while_idle", "reports_status", "reports_usage", "supports_mcp", "supports_hooks"]) {
-      if (c[bit]) caps.append(el("span", "badge", bit.replace(/_/g, " ")));
-    }
-    if (a.context_loaded) caps.append(el("span", "badge accent", "context loaded"));
-    if (a.paused) caps.append(el("span", "badge", "paused: " + a.paused));
-    if (a.sandbox_profile) caps.append(el("span", "badge", "🔒 " + a.sandbox_profile));
-    const status = el("div", "subtle", a.status + (a.harness ? " · " + a.harness : ""));
-    row.append(dot, grow, caps, status);
-    return row;
-  });
   const wrap = el("div", "roster");
-  wrap.append(...rows);
+  wrap.append(...list.map(([id, a]) => agentCard(id, a)));
   render($("roster"), wrap);
+  ensureActivityTimer();
+  if (!activityLoaded) {
+    activityLoaded = true;
+    loadAllActivity().catch(() => { activityLoaded = false; });
+  }
+}
+
+async function loadAllActivity() {
+  const through = state.snapshot ? state.snapshot.through_seq : 0;
+  let cursor = 0;
+  const buckets = {};
+  for (let page = 0; page < 10; page++) {
+    const body = await api("/api/events/range?after=" + cursor + "&through=" + through + "&limit=1000");
+    const events = (body && body.events) || [];
+    for (const ev of events) {
+      const s = actStep(ev);
+      if (s) (buckets[s[0]] = buckets[s[0]] || []).push({ seq: ev.seq, title: s[1], desc: s[2] });
+    }
+    if (events.length < 1000) break;
+    cursor = events[events.length - 1].seq;
+  }
+  activityCache = buckets;
+  renderRoster();
 }
 
 function renderAlerts() {
@@ -496,6 +609,16 @@ function syncOperatorAfterSnapshot() {
 function onEvent(ev) {
   state.events.push(ev);
   if (state.events.length > 1000) state.events.splice(0, state.events.length - 1000);
+  if (ev) {
+    const step = actStep(ev);
+    if (step) {
+      const list = (activityCache[step[0]] = activityCache[step[0]] || []);
+      if (!list.some((s) => s.seq === ev.seq)) {
+        list.push({ seq: ev.seq, title: step[1], desc: step[2] });
+        renderRoster();
+      }
+    }
+  }
   if (ev && ev.type === "message.sent" && ev.data && ev.data.thread === "operators" && ev.seq > operatorBaselineSeq) {
     if (operatorHistoryLoaded) renderOperatorMessage(ev);
     if (!operatorOpen) {

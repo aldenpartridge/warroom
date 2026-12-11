@@ -303,6 +303,19 @@ mod ui_tests {
     }
 
     #[test]
+    fn agent_activity_timeline_is_shipped() {
+        let (_, js) = asset("app.js").expect("app.js is embedded");
+        let js = String::from_utf8_lossy(&js);
+        assert!(js.contains("View activity"), "activity toggle shipped");
+        assert!(js.contains("loadAllActivity"), "activity loader shipped");
+        assert!(js.contains("agent-card-"), "per-agent cards shipped");
+        let (_, css) = asset("styles.css").expect("styles.css is embedded");
+        let css = String::from_utf8_lossy(&css);
+        assert!(css.contains(".act-steps"), "timeline styles shipped");
+        assert!(css.contains(".agent-card"), "card grid shipped");
+    }
+
+    #[test]
     fn every_asset_has_a_real_mime_type() {
         for path in asset_paths() {
             let (mime, bytes) = asset(&path).unwrap();

@@ -138,9 +138,10 @@ body[data-sidebar="rail"] .side-nav button{justify-content:center;padding:0}
 .inspector{border:1px solid var(--border);border-radius:var(--r-md);padding:var(--s-3);overflow:auto}
 .inspector pre{white-space:pre-wrap;word-break:break-word;background:var(--surface);
   padding:var(--s-2);border-radius:var(--r-sm);font-size:var(--t-mono)}
-.roster{display:grid;gap:var(--s-2)}
+.roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--s-2);align-items:start}
 .agent{display:flex;align-items:center;gap:var(--s-3);border:1px solid var(--border);
   border-radius:var(--r-md);padding:var(--s-3);background:var(--surface)}
+.side-agent{cursor:pointer}
 .agent .name{font-weight:500}
 .agent .grow{flex:1;min-width:0}
 .agent .caps{display:flex;gap:var(--s-1);flex-wrap:wrap}
@@ -148,6 +149,21 @@ body[data-sidebar="rail"] .side-nav button{justify-content:center;padding:0}
 .dot.live{background:var(--success)}
 .dot.warn{background:var(--warning)}
 .dot.dead{background:var(--danger)}
+.act-toggle{flex:none}
+.agent-card{border:1px solid var(--border);border-radius:var(--r-md);padding:16px;background:var(--surface);min-width:0}
+.act-head{display:flex;align-items:center;gap:8px}
+.act-title{font-weight:600;font-size:15px}
+.act-elapsed{color:var(--fg-muted)}
+.act-sub{color:var(--fg-muted);margin:6px 0 8px 22px;font-size:13px}
+.act-steps{list-style:none;margin:14px 0 0 6px;padding:0 0 2px 18px;border-left:1px solid var(--border)}
+.act-steps li{position:relative;padding-bottom:14px}
+.act-steps li:last-child{padding-bottom:2px}
+.act-marker{position:absolute;left:-24px;top:0;width:14px;text-align:center;font-size:11px;line-height:16px}
+.act-steps li.done .act-marker{color:var(--success)}
+.act-steps li.current .act-marker{left:-22px;top:4px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.act-step-title{font-weight:500;font-size:13px}
+.act-step-desc{color:var(--fg-muted);font-size:12px;margin-top:2px}
+.act-empty{color:var(--fg-muted);margin-top:12px}
 .list{display:grid;gap:var(--s-2)}
 .item{border:1px solid var(--border);border-radius:var(--r-md);padding:var(--s-3);background:var(--surface)}
 .item .head{display:flex;gap:var(--s-2);align-items:center;flex-wrap:wrap}

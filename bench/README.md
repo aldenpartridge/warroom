@@ -98,6 +98,7 @@ Each check passes or fails on page state, not on opinion.
 | Proposals view shows both proposals, verdicts, and Reveal buttons | pass |
 | Roster view shows both agents with context badges | pass |
 | SSE post appears in the Feed view without a reload | pass |
+| Per-agent activity cards side by side in Roster | pass |
 | Status bar seq counter advances on live events | pass |
 | Chat tab opens and closes on click | pass |
 | Chat tab drag opens on a left drag (synthetic pointer events) | pass |
