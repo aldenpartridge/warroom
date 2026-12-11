@@ -35,7 +35,12 @@ jobs:
         shell: bash
         run: |
           brew install colima docker
-          colima start --arch aarch64 --vm-type=vz --memory 4
+          if ! colima start --arch aarch64 --vm-type=vz --memory 4; then
+            echo "vz failed; ha log:"
+            cat ~/.colima/_lima/colima/ha.stderr.log || true
+            colima delete -f || true
+            colima start --arch aarch64 --vm-type=qemu --memory 4
+          fi
 
       - name: try start docker service (windows)
         if: runner.os == 'Windows'
@@ -45,6 +50,17 @@ jobs:
           try { Start-Service docker -ErrorAction Stop; "started docker service" }
           catch { "start docker service failed: $_" }
           wsl --status || true
+
+      - name: probe linux containers (windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        continue-on-error: true
+        run: |
+          docker context ls || true
+          docker info --format 'OSType={{.OSType}} OS={{.OperatingSystem}}' || true
+          ls "/c/Program Files/Docker/Docker/Docker Desktop.exe" || echo "no docker desktop exe"
+          wsl.exe -l -v || true
+          wsl.exe -d Ubuntu -e bash -lc 'command -v docker && docker version' || echo "no docker in wsl ubuntu"
 
       - name: docker must answer
         shell: bash
