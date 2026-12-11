@@ -9,7 +9,7 @@ use std::{
     collections::HashMap,
     fmt,
     io::{Read, Write},
-    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    net::{IpAddr, SocketAddr},
     path::PathBuf,
     process::Command,
     sync::Mutex,
@@ -194,6 +194,9 @@ pub fn is_local_address(ip: IpAddr) -> bool {
             .unwrap_or(false)
     }
 }
+
+#[cfg(target_os = "linux")]
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 #[cfg(target_os = "linux")]
 fn ipv6_local(ip: Ipv6Addr) -> bool {

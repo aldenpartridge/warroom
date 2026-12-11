@@ -101,6 +101,11 @@ struct LineClient {
 
 impl LineClient {
     fn connect(endpoint: &str) -> Self {
+        #[cfg(windows)]
+        let name = endpoint
+            .to_ns_name::<interprocess::local_socket::GenericNamespaced>()
+            .unwrap();
+        #[cfg(unix)]
         let name = std::path::Path::new(endpoint)
             .to_fs_name::<interprocess::local_socket::GenericFilePath>()
             .unwrap();
