@@ -19,6 +19,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -34,7 +35,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          brew install colima docker
+          brew install colima docker qemu
           if ! colima start --arch aarch64 --vm-type=vz --memory 4; then
             echo "vz failed; ha log:"
             cat ~/.colima/_lima/colima/ha.stderr.log || true
@@ -62,15 +63,34 @@ jobs:
           wsl.exe -l -v || true
           wsl.exe -d Ubuntu -e bash -lc 'command -v docker && docker version' || echo "no docker in wsl ubuntu"
 
+      - name: install wsl ubuntu + docker (windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        continue-on-error: true
+        run: |
+          wsl.exe --install -d Ubuntu --no-launch || true
+          wsl.exe -d Ubuntu -e bash -lc 'sudo apt-get update -qq && sudo apt-get install -y -qq docker.io curl build-essential pkg-config libssl-dev && sudo service docker start && sleep 3 && docker version && docker pull alpine:latest'
+
       - name: docker must answer
+        if: runner.os != 'Windows'
         shell: bash
         run: docker version
 
       - name: pull test image
+        if: runner.os != 'Windows'
         shell: bash
         run: docker pull alpine:latest
 
+      - name: sandbox isolation e2e inside wsl (windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          WS_PATH="$(wslpath -a "$GITHUB_WORKSPACE")"
+          echo "workspace in wsl: $WS_PATH"
+          wsl.exe -d Ubuntu -e bash -lc "cd '$WS_PATH' || exit 1; command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; export PATH=\$HOME/.cargo/bin:\$PATH; WARROOM_TEST_SANDBOX_IMAGE=alpine:latest cargo test -p warroom-cli --test cli sandbox_docker_run_isolates_the_workspace -- --nocapture"
+
       - name: sandbox isolation e2e
+        if: runner.os != 'Windows'
         env:
           WARROOM_TEST_SANDBOX_IMAGE: alpine:latest
         run: cargo test -p warroom-cli --test cli sandbox_docker_run_isolates_the_workspace -- --nocapture
